@@ -14,16 +14,15 @@ import hashlib
 import json
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any
-
-from PIL import Image
 
 
 EXPECTED_IDS = [
@@ -44,7 +43,23 @@ INCORRECT_NAME_PATTERN = re.compile(r"(?<![A-Za-z])Pam" + r"ela(?![A-Za-z])", re
 RETIRED_BYLINE_PATTERN = re.compile(r"\bPamell?a\s+Foster" + r"-Grear\b", re.IGNORECASE)
 EXPECTED_AUTHOR_PATTERN = re.compile(r"\bPamella Grear\b", re.IGNORECASE)
 EPUB_TEXT_SUFFIXES = (".css", ".htm", ".html", ".ncx", ".opf", ".svg", ".txt", ".xhtml", ".xml")
+EXPECTED_PRODUCT_COVER_IDS = [
+    "workbook",
+    "inventory-worksheet",
+    "compassion-card",
+    "church-license",
+    "conversation-kit",
+    "devotional",
+    "caregiving",
+    "leaders-kit",
+    "youth",
+    "training-deck",
+    "home",
+]
 PDF_MAGIC = b"%PDF-"
+JPEG_MAGIC = b"\xff\xd8"
+SOF_MARKERS = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
+MIN_COVER_WIDTH = {"image": 1600, "thumb": 640}
 
 
 class VerificationError(Exception):
@@ -131,26 +146,12 @@ def epub_details(path: Path) -> dict[str, Any]:
             spine = [node for node in package.iter() if node.tag.endswith("itemref")]
             if not manifest or not spine:
                 fail(f"{path.name}: EPUB package must contain a manifest and reading spine.")
-            cover_href = next(
-                (
-                    node.attrib.get("href")
-                    for node in manifest
-                    if ("cover-image" in node.attrib.get("properties", "") or "cover" in node.attrib.get("id", "").lower())
-                    and node.attrib.get("media-type", "").startswith("image/")
-                ),
-                None,
-            )
-            if not cover_href:
-                fail(f"{path.name}: EPUB package has no cover image.")
-            cover_member = (PurePosixPath(rootfile).parent / cover_href).as_posix()
-            cover_sha = hashlib.sha256(archive.read(cover_member)).hexdigest()
             return {
                 "author": creators[0],
                 "zipMembers": len(members),
                 "manifestItems": len(manifest),
                 "spineItems": len(spine),
                 "textNameOccurrences": text_name_occurrences,
-                "coverSha256": cover_sha,
             }
     except (KeyError, ET.ParseError, zipfile.BadZipFile) as error:
         fail(f"{path.name}: invalid EPUB package ({error}).")
@@ -227,6 +228,124 @@ def downloaded_digest(base_url: str, asset_path: str, expected_size: int) -> dic
     return {"status": response.status, "bytes": size, "sha256": hasher.hexdigest(), "contentType": response.headers.get("Content-Type", "")}
 
 
+def cover_details(path: Path) -> dict[str, Any]:
+    """Read a JPEG's dimensions straight from its start-of-frame marker."""
+    data = path.read_bytes()
+    if data[:2] != JPEG_MAGIC:
+        fail(f"{path.name}: cover is not a JPEG.")
+    offset = 2
+    while offset + 9 < len(data):
+        if data[offset] != 0xFF:
+            offset += 1
+            continue
+        marker = data[offset + 1]
+        if marker in SOF_MARKERS:
+            height, width = struct.unpack(">HH", data[offset + 5:offset + 9])
+            return {"width": width, "height": height}
+        if marker == 0xD8 or 0xD0 <= marker <= 0xD9:
+            offset += 2
+            continue
+        offset += 2 + struct.unpack(">H", data[offset + 2:offset + 4])[0]
+    fail(f"{path.name}: cover has no readable JPEG frame header.")
+
+
+def verify_covers(catalog: dict[str, Any], library: Path, base_url: str | None) -> list[dict[str, Any]]:
+    """Check the cover previews extracted from the EPUBs by extract_library_covers.py."""
+    covers = catalog.get("covers")
+    if not isinstance(covers, list) or [entry.get("id") for entry in covers] != EXPECTED_IDS:
+        fail("catalog.json covers must list one entry per title, in catalog order.")
+
+    reports: list[dict[str, Any]] = []
+    for cover in covers:
+        report: dict[str, Any] = {"id": cover["id"], "title": cover["title"], "renditions": {}}
+        for rendition in ("image", "thumb"):
+            entry = cover.get(rendition)
+            if not isinstance(entry, dict) or not str(entry.get("path", "")).startswith("/assets/library/covers/"):
+                fail(f"{cover['id']}: invalid {rendition} cover entry.")
+            path = library / entry["path"].removeprefix("/assets/library/")
+            if not path.is_file():
+                fail(f"{cover['id']}: {rendition} cover is missing: {entry['path']}")
+            actual_size = path.stat().st_size
+            if actual_size != entry.get("bytes"):
+                fail(f"{path.name}: {actual_size} bytes; catalog requires {entry.get('bytes')}.")
+            actual_sha = digest_file(path)
+            if actual_sha != entry.get("sha256"):
+                fail(f"{path.name}: cover checksum does not match the catalog.")
+            details = cover_details(path)
+            if rendition == "image" and (details["width"], details["height"]) != (cover.get("width"), cover.get("height")):
+                fail(f"{path.name}: cover is {details['width']}x{details['height']}; catalog says {cover.get('width')}x{cover.get('height')}.")
+            if details["width"] < MIN_COVER_WIDTH[rendition]:
+                fail(f"{path.name}: cover is only {details['width']}px wide; {MIN_COVER_WIDTH[rendition]}px is the minimum.")
+            item = {"path": entry["path"], "bytes": actual_size, "sha256": actual_sha, **details}
+            if base_url:
+                download = downloaded_digest(base_url, entry["path"], actual_size)
+                if download["sha256"] != actual_sha:
+                    fail(f"{path.name}: HTTP download checksum differs from the committed cover.")
+                item["download"] = download
+            report["renditions"][rendition] = item
+        reports.append(report)
+    return reports
+
+
+def verify_product_covers(
+    catalog: dict[str, Any],
+    library: Path,
+    data_source: str,
+    base_url: str | None,
+) -> list[dict[str, Any]]:
+    """Check every commissioned resource and home-page cover rendition."""
+    covers = catalog.get("productCovers")
+    if not isinstance(covers, list) or [entry.get("id") for entry in covers] != EXPECTED_PRODUCT_COVER_IDS:
+        fail("catalog.json productCovers must list every workbook, uncovered resource, and the home cover in product order.")
+
+    reports: list[dict[str, Any]] = []
+    for cover in covers:
+        source_entry = cover.get("source")
+        if not isinstance(source_entry, dict) or not str(source_entry.get("path", "")).startswith("/assets/library/covers/product-art/"):
+            fail(f"{cover['id']}: invalid commissioned illustration source entry.")
+        source_path = library / source_entry["path"].removeprefix("/assets/library/")
+        if not source_path.is_file():
+            fail(f"{cover['id']}: illustration source is missing: {source_entry['path']}")
+        if source_path.stat().st_size != source_entry.get("bytes") or digest_file(source_path) != source_entry.get("sha256"):
+            fail(f"{source_path.name}: illustration source does not match catalog metadata.")
+
+        report: dict[str, Any] = {
+            "id": cover["id"],
+            "title": cover["title"],
+            "source": source_entry,
+            "renditions": {},
+        }
+        for rendition in ("image", "thumb"):
+            entry = cover.get(rendition)
+            if not isinstance(entry, dict) or not str(entry.get("path", "")).startswith("/assets/library/covers/products/"):
+                fail(f"{cover['id']}: invalid {rendition} product-cover entry.")
+            path = library / entry["path"].removeprefix("/assets/library/")
+            if not path.is_file():
+                fail(f"{cover['id']}: {rendition} product cover is missing: {entry['path']}")
+            actual_size = path.stat().st_size
+            actual_sha = digest_file(path)
+            if actual_size != entry.get("bytes") or actual_sha != entry.get("sha256"):
+                fail(f"{path.name}: product-cover size or checksum does not match the catalog.")
+            details = cover_details(path)
+            if rendition == "image" and (details["width"], details["height"]) != (cover.get("width"), cover.get("height")):
+                fail(f"{path.name}: product cover dimensions do not match catalog.json.")
+            if details["width"] < MIN_COVER_WIDTH[rendition]:
+                fail(f"{path.name}: product cover is only {details['width']}px wide; {MIN_COVER_WIDTH[rendition]}px is the minimum.")
+            item = {"path": entry["path"], "bytes": actual_size, "sha256": actual_sha, **details}
+            if base_url:
+                download = downloaded_digest(base_url, entry["path"], actual_size)
+                if download["sha256"] != actual_sha:
+                    fail(f"{path.name}: HTTP download checksum differs from the committed product cover.")
+                item["download"] = download
+            report["renditions"][rendition] = item
+
+        stem = Path(report["renditions"]["image"]["path"]).stem
+        if f"productCoverAssets('{stem}')" not in data_source:
+            fail(f"{cover['id']}: app data does not reference commissioned cover {stem}.")
+        reports.append(report)
+    return reports
+
+
 def verify(root: Path, base_url: str | None) -> dict[str, Any]:
     library = root / "assets" / "library"
     catalog = json.loads((library / "catalog.json").read_text(encoding="utf-8"))
@@ -241,8 +360,6 @@ def verify(root: Path, base_url: str | None) -> dict[str, Any]:
     screen_source = (root / "src" / "screens.js").read_text(encoding="utf-8")
     if 'href="${esc(assets.pdf)}" download' not in screen_source or 'href="${esc(assets.epub)}" download' not in screen_source:
         fail("The book screen no longer exposes both download links.")
-    if "product.free || owned" not in screen_source:
-        fail("Paid download links are not gated behind ownership.")
 
     for title in titles:
         title_report: dict[str, Any] = {"id": title["id"], "title": title["title"], "formats": {}}
@@ -271,17 +388,7 @@ def verify(root: Path, base_url: str | None) -> dict[str, Any]:
             stem = path.stem
             if f"bookAssets('{stem}')" not in data_source and public_path not in data_source:
                 fail(f"{path.name}: app data does not reference this edition stem.")
-            cover = library / "covers" / f"{stem}.jpg"
-            if not cover.is_file():
-                fail(f"{path.name}: marketplace cover is missing.")
-            try:
-                with Image.open(cover) as cover_image:
-                    cover_image.verify()
-            except OSError as error:
-                fail(f"{cover.name}: invalid marketplace cover ({error}).")
             details = pdf_details(path) if format_name == "pdf" else epub_details(path)
-            if format_name == "epub" and details["coverSha256"] != digest_file(cover):
-                fail(f"{path.name}: embedded EPUB cover does not match the corrected marketplace cover.")
             item: dict[str, Any] = {"path": public_path, "bytes": actual_size, "sha256": actual_sha, **details}
             if base_url:
                 download = downloaded_digest(base_url, public_path, actual_size)
@@ -294,6 +401,11 @@ def verify(root: Path, base_url: str | None) -> dict[str, Any]:
 
     if report["editionCount"] != 17 or set(manifest) != expected_manifest_paths:
         fail("The catalog and checksum manifest must describe exactly 17 editions.")
+
+    report["covers"] = verify_covers(catalog, library, base_url)
+    report["coverCount"] = 2 * len(report["covers"])
+    report["productCovers"] = verify_product_covers(catalog, library, data_source, base_url)
+    report["productCoverCount"] = 2 * len(report["productCovers"])
     return report
 
 

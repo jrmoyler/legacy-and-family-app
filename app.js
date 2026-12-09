@@ -5,15 +5,21 @@
  * Screen markup lives in src/screens.js; state lives in src/state.js.
  */
 
-import { $ } from './src/dom.js';
-import { screens, compassionMessageList, adminPanel } from './src/screens.js';
+import { $, $$ } from './src/dom.js';
+import { screens, compassionMessageList, mySharedMessages } from './src/screens.js';
 import { sidebar, appbar, tabbar, overlays, hrefFor } from './src/components.js';
+import { mountPlayer } from './src/player.js';
+import { mountMargaret } from './src/margaret.js';
+import { passItOn } from './src/cards.js';
 import {
-  BRAND, CATEGORIES, COMPASSION_API_URL, bookById, lessonById, productById,
+  BRAND, CATEGORIES, COMPASSION_API_URL, COMPASSION_FALLBACK_URL, WALL_STARTER_NOTES, PRODUCTS, FORMAT_SHORT,
+  bookById, lessonById, productById, networkById,
 } from './src/data.js';
 import {
   state, loadState, saveState, toggleSection, toggleLesson,
-  addToCart, removeFromCart, unlockPurchasedProducts,
+  addToCart, removeFromCart, markOnboardingSeen,
+  toggleSaved, setFormat, unlockPurchasedProducts,
+  saveMessageDraft, recordSharedMessage, forgetSharedMessage,
 } from './src/state.js';
 
 const view = $('#view');
@@ -60,31 +66,62 @@ function go(screen) {
    Rendering
    ========================================================================== */
 
-function paint() {
-  view.innerHTML = `<div class="screen active" id="screen-${state.screen}">${screens[state.screen]()}</div>`;
+function paint({ entering = false } = {}) {
+  const cls = entering ? 'screen active enter' : 'screen active';
+  view.innerHTML = `<div class="${cls}" id="screen-${state.screen}">${screens[state.screen]()}</div>`;
   sidebarEl.innerHTML = sidebar();
   appbarEl.innerHTML = appbar();
   tabbarEl.innerHTML = tabbar();
 }
 
-/** Full navigation: render, reset scroll, move focus to the new page. */
+/* --- scroll -------------------------------------------------------------
+   The document scrolls smoothly for in-page jumps, which is right for an
+   anchor and wrong for a route change: a new page should already be at the
+   top when it appears, not glide there. Every programmatic reset is therefore
+   explicitly instant. */
+
+const currentKey = () => location.hash || '#/';
+
+/** Where each route was left, so Back returns to the card you clicked. */
+const scrollMemory = new Map();
+/** The route currently on screen — the one whose scroll position we own. */
+let renderedKey = null;
+/** Set by popstate, which fires for Back and Forward but not for a fresh
+    navigation. Only history moves get their scroll position restored. */
+let cameFromHistory = false;
+
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+window.addEventListener('popstate', () => { cameFromHistory = true; });
+
+/** Full navigation: render, place the scroll, move focus to the new page. */
 function renderRoute() {
+  if (renderedKey !== null) scrollMemory.set(renderedKey, window.scrollY);
+
   const route = parseHash();
   state.screen = route.screen;
   if (route.book) state.activeBook = route.book;
   if (route.lesson) state.activeLesson = route.lesson;
   if (route.product) state.activeProduct = route.product;
 
-  paint();
-  window.scrollTo(0, 0);
+  const arriving = renderedKey !== currentKey();
+  paint({ entering: arriving });
+  renderedKey = currentKey();
+
+  const remembered = cameFromHistory ? scrollMemory.get(renderedKey) : 0;
+  cameFromHistory = false;
+  window.scrollTo({ top: remembered || 0, left: 0, behavior: 'instant' });
+
   view.focus({ preventScroll: true });
   document.title = titleFor(state.screen);
 
-  if (state.screen === 'messages' && state.compassionMessagesStatus === 'idle') {
-    loadCompassionMessages();
+  if (state.screen === 'messages') {
+    /* A restored draft may already be complete enough to send. */
+    const form = view.querySelector('[data-compassion-form]');
+    if (form) updateCompassionForm(form);
+    if (state.compassionMessagesStatus === 'idle') loadCompassionMessages();
   }
   if (state.screen === 'checkout-success') verifyCheckoutSession();
-  if (state.screen === 'admin') openAdmin();
+  syncAppbar();
 }
 
 /** In-place update after a state change: keep scroll position and focus. */
@@ -94,15 +131,17 @@ function refresh() {
 
   paint();
 
-  window.scrollTo(0, scrollY);
+  window.scrollTo({ top: scrollY, left: 0, behavior: 'instant' });
   if (focusKey) {
-    const restored = view.querySelector(`[data-focus-key="${CSS.escape(focusKey)}"]`);
+    // Searched document-wide, not just the view: the sidebar re-renders too,
+    // and its Tools disclosure is one of the controls that survives a refresh.
+    const restored = document.querySelector(`[data-focus-key="${CSS.escape(focusKey)}"]`);
     if (restored) restored.focus({ preventScroll: true });
   }
 }
 
 const TITLES = {
-  welcome: `${BRAND.name} — ${BRAND.tagline}`,
+  welcome: `${BRAND.appFull} — ${BRAND.tagline}`,
   home: 'Your reading',
   series: 'The Series',
   read: 'Read',
@@ -111,11 +150,13 @@ const TITLES = {
   cart: 'Your cart',
   checkout: 'Checkout',
   'checkout-success': 'Order confirmed',
+  tools: 'Tools',
+  library: 'My Library',
+  network: 'Network',
   about: BRAND.author,
   disclaimer: 'Disclaimers',
   status: 'Production status',
   messages: 'Messages of Compassion',
-  admin: 'Message admin',
 };
 
 let compassionLoadRequest = 0;
@@ -127,6 +168,48 @@ function timeoutSignal(milliseconds) {
   return controller.signal;
 }
 
+/**
+ * The wall is served from this origin (api/messages.js). A deployment that has
+ * not been given its Supabase key says so with `configured: false`, and only
+ * then does the browser go to the Supabase Edge Function directly — any other
+ * failure is a real answer and is shown as one.
+ */
+async function messageService(init, milliseconds) {
+  const primary = await fetch(COMPASSION_API_URL, { ...init, signal: timeoutSignal(milliseconds) })
+    .catch(() => null);
+  if (primary && primary.status !== 503 && primary.status !== 404) return primary;
+  const unconfigured = primary
+    ? primary.status === 404 || (await primary.clone().json().catch(() => ({}))).configured === false
+    : false;
+  if (primary && !unconfigured) return primary;
+  return fetch(COMPASSION_FALLBACK_URL, { ...init, signal: timeoutSignal(milliseconds) });
+}
+
+async function sharePassItOn(button) {
+  if (button.dataset.busy) return;
+  const kind = button.dataset.passItOn;
+  let payload = {};
+  if (kind === 'note') {
+    const note = [...state.compassionMessages, ...WALL_STARTER_NOTES]
+      .find((item) => String(item.id) === button.dataset.noteId);
+    if (!note) return;
+    payload = { message: note.message, name: note.display_name, community: note.community };
+  }
+  const label = button.textContent;
+  button.dataset.busy = '1';
+  button.textContent = 'Making your card…';
+  try {
+    const outcome = await passItOn(kind, payload);
+    if (outcome === 'saved') toast(kind === 'forty' ? 'Card downloaded — print it or pass it on' : 'Card saved — send it to someone who needs it');
+    if (outcome === 'shared') toast('Passed on. Thank you for your kindness.');
+  } catch {
+    toast('The card could not be made on this device.');
+  } finally {
+    delete button.dataset.busy;
+    button.textContent = label;
+  }
+}
+
 async function loadCompassionMessages() {
   const requestId = ++compassionLoadRequest;
   state.compassionMessagesStatus = 'loading';
@@ -136,11 +219,10 @@ async function loadCompassionMessages() {
   }
 
   try {
-    const response = await fetch(COMPASSION_API_URL, {
+    const response = await messageService({
       headers: { Accept: 'application/json' },
       cache: 'no-store',
-      signal: timeoutSignal(10000),
-    });
+    }, 10000);
     if (!response.ok) throw new Error('message service unavailable');
     const payload = await response.json();
     if (requestId !== compassionLoadRequest) return;
@@ -154,147 +236,20 @@ async function loadCompassionMessages() {
   if (state.screen === 'messages') {
     const list = view.querySelector('[data-compassion-list]');
     if (list) list.innerHTML = compassionMessageList();
+    renderMySharedMessages();
   }
 }
 
-/* ==========================================================================
-   Admin — Pamella's moderation page (#/admin)
-   The passcode is kept in sessionStorage, so it is forgotten when the tab
-   closes, and is only ever sent to the message Edge Function.
-   ========================================================================== */
-const ADMIN_KEY = 'compassion-admin-passcode';
-const ADMIN_URL = `${COMPASSION_API_URL}?view=admin`;
-
-const adminPasscode = () => {
-  try { return sessionStorage.getItem(ADMIN_KEY) || ''; } catch { return ''; }
-};
-const rememberPasscode = (value) => {
-  try {
-    if (value) sessionStorage.setItem(ADMIN_KEY, value);
-    else sessionStorage.removeItem(ADMIN_KEY);
-  } catch { /* storage unavailable — admin works until the page reloads */ }
-};
-let memoryPasscode = '';
-
-class AdminAuthError extends Error {}
-
-async function adminRequest(method, body) {
-  const passcode = adminPasscode() || memoryPasscode;
-  const response = await fetch(ADMIN_URL, {
-    method,
-    headers: {
-      Accept: 'application/json',
-      'x-admin-passcode': passcode,
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-    },
-    cache: 'no-store',
-    signal: timeoutSignal(15000),
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (response.status === 401) throw new AdminAuthError(payload.error || 'That passcode is not right.');
-  if (!response.ok) throw new Error(payload.error || 'The message service is unavailable.');
-  return payload;
+function renderMySharedMessages() {
+  const mine = view.querySelector('[data-my-messages]');
+  if (mine) mine.innerHTML = mySharedMessages();
 }
 
-/** Repaint the admin panel without losing replies Pamella is still typing. */
-function paintAdmin() {
-  if (state.screen !== 'admin') return;
-  const panel = view.querySelector('[data-admin-panel]');
-  if (!panel) return;
-  const drafts = new Map(
-    [...panel.querySelectorAll('[data-admin-reply-form]')]
-      .map((form) => [form.dataset.id, form.elements.reply.value]),
-  );
-  panel.innerHTML = adminPanel();
-  panel.querySelectorAll('[data-admin-reply-form]').forEach((form) => {
-    if (drafts.has(form.dataset.id)) form.elements.reply.value = drafts.get(form.dataset.id);
-  });
-}
-
-function adminSignOut(message = '') {
-  rememberPasscode('');
-  memoryPasscode = '';
-  state.adminUnlocked = false;
-  state.adminMessages = [];
-  state.adminStatus = 'idle';
-  state.adminError = message;
-  paintAdmin();
-}
-
-async function loadAdminMessages() {
-  state.adminStatus = 'loading';
-  state.adminError = '';
-  paintAdmin();
-  try {
-    const payload = await adminRequest('GET');
-    state.adminUnlocked = true;
-    state.adminMessages = Array.isArray(payload.messages) ? payload.messages : [];
-    state.adminStatus = 'ready';
-  } catch (error) {
-    if (error instanceof AdminAuthError) {
-      adminSignOut(error.message);
-      return;
-    }
-    state.adminStatus = 'error';
-    state.adminError = error.name === 'AbortError'
-      ? 'The message service took too long. Please try again.'
-      : error.message;
-  }
-  paintAdmin();
-}
-
-function openAdmin() {
-  if (adminPasscode() || memoryPasscode) {
-    state.adminUnlocked = true;
-    loadAdminMessages();
-  }
-}
-
-const ADMIN_DONE = {
-  approve: 'Approved — it is on the wall now.',
-  hide: 'Taken off the public wall.',
-  reply: 'Reply saved.',
-  'remove-reply': 'Reply removed.',
-  delete: 'Message deleted.',
-};
-
-async function adminAct(action, id, extra = {}) {
-  if (state.adminBusy) return;
-  if (action === 'delete' && !window.confirm('Delete this message for good? This cannot be undone.')) return;
-  state.adminBusy = id;
-  state.adminError = '';
-  paintAdmin();
-  let saved = false;
-  try {
-    const payload = await adminRequest('POST', { action, id, ...extra });
-    if (action === 'delete') {
-      state.adminMessages = state.adminMessages.filter((m) => m.id !== id);
-    } else if (payload.message) {
-      state.adminMessages = state.adminMessages.map((m) => (m.id === id ? payload.message : m));
-    }
-    // The public wall reloads next time it is opened.
-    state.compassionMessagesStatus = 'idle';
-    saved = true;
-    toast(ADMIN_DONE[action]);
-  } catch (error) {
-    state.adminBusy = '';
-    if (error instanceof AdminAuthError) {
-      adminSignOut('Please sign in again.');
-      return;
-    }
-    state.adminError = error.name === 'AbortError'
-      ? 'The message service took too long. Please try again.'
-      : error.message;
-  }
-  state.adminBusy = '';
-  if (saved && (action === 'reply' || action === 'remove-reply')) {
-    // Show the saved text, not the stale draft.
-    const panel = view.querySelector('[data-admin-panel]');
-    if (panel) panel.innerHTML = adminPanel();
-  }
-  paintAdmin();
-}
+const compassionFormValues = (form) => ({
+  displayName: form.elements.displayName.value,
+  community: form.elements.community.value,
+  message: form.elements.message.value,
+});
 
 async function startStripeCheckout(button) {
   if (!state.cart.length || button.disabled) return;
@@ -392,8 +347,19 @@ function titleFor(screen) {
   }[screen];
 
   const name = detail ? detail() : TITLES[screen];
-  return `${name || BRAND.name} — ${BRAND.name}`;
+  return `${name || BRAND.app} — ${BRAND.app}`;
 }
+
+/* ==========================================================================
+   App bar
+   ========================================================================== */
+
+/** The mobile bar is flat against the top of the page and lifts once content
+    runs underneath it. */
+function syncAppbar() {
+  appbarEl.classList.toggle('scrolled', window.scrollY > 4);
+}
+window.addEventListener('scroll', syncAppbar, { passive: true });
 
 /* ==========================================================================
    Toast
@@ -408,6 +374,205 @@ function toast(message) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
+/** Speak something that only happened visually. Nothing is drawn. */
+function announce(message) {
+  $('#live').textContent = message;
+}
+
+/* ==========================================================================
+   Contact card export
+   ========================================================================== */
+
+/**
+ * Escape one vCard text value (RFC 2426 §2.4.2). A backslash, semicolon, or
+ * comma left raw does not read as itself: the semicolon splits a structured
+ * value into extra fields, and the comma splits a value into a list. An org
+ * named "Mann, Bailey & Co." would arrive in the address book as two
+ * organisations without this.
+ */
+const vcardText = (value) =>
+  String(value).replace(/([\\;,])/g, '\\$1').replace(/\r?\n/g, '\\n');
+
+/**
+ * Split a display name into the family/given halves vCard wants. Everything
+ * before the last word is the given name, which keeps "J. Douglas Bailey" and
+ * "John-Ross Moyler" filing under Bailey and Moyler.
+ */
+function structuredName(name) {
+  const parts = name.trim().split(/\s+/);
+  const family = parts.length > 1 ? parts.pop() : '';
+  return `${vcardText(family)};${vcardText(parts.join(' '))};;;`;
+}
+
+/**
+ * Export one Network entry as a .vcf file, so a phone or a mail client can
+ * file the person away rather than the reader retyping an address. Built and
+ * revoked in the page — nothing is uploaded, and no request leaves the app.
+ */
+function exportContactCard(id) {
+  const person = networkById(id);
+  if (!person) return;
+
+  const lines = [
+    'BEGIN:VCARD',
+    'VERSION:3.0',
+    // N is mandatory in vCard 3.0. Without it iOS Contacts and Outlook both
+    // import the card with an empty name and sort it to the top of the list.
+    `N:${structuredName(person.name)}`,
+    `FN:${vcardText(person.name)}`,
+    `TITLE:${vcardText(person.title)}`,
+    person.org && `ORG:${vcardText(person.org)}`,
+    person.email && `EMAIL;TYPE=INTERNET:${vcardText(person.email)}`,
+    // URL is a uri value, not text, so it is carried exactly as written.
+    person.website && `URL:${person.website}`,
+    ...(person.socials || []).map((link) => `URL:${link.url}`),
+    `NOTE:${vcardText(`${person.note} (via ${BRAND.appFull})`)}`,
+    'END:VCARD',
+  ].filter(Boolean);
+
+  // vCard is a CRLF format, and Outlook in particular rejects bare newlines.
+  const blob = new Blob([`${lines.join('\r\n')}\r\n`], { type: 'text/vcard' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${person.id}.vcf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Revoked on the next turn of the loop, not this one: Safari reads the blob
+  // asynchronously after the click, and pulling the URL out from under it
+  // cancels the download.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+  toast(`${person.name}’s contact card downloaded`);
+}
+
+/* ==========================================================================
+   Sheets (bottom sheet on phones, modal dialog on desktop)
+   ========================================================================== */
+let openSheetEl = null;
+let sheetOpener = null;
+
+const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+function openSheet(name) {
+  const sheet = document.getElementById(`sheet-${name}`);
+  if (!sheet) return;
+
+  sheetOpener = document.activeElement;
+  openSheetEl = sheet;
+
+  const backdrop = $('#backdrop');
+  backdrop.hidden = false;
+  sheet.hidden = false;
+
+  // Force a reflow so the transition runs from the hidden position.
+  void sheet.offsetHeight;
+  backdrop.classList.add('open');
+  sheet.classList.add('open');
+  document.body.classList.add('no-scroll');
+
+  // focus() is a no-op while the element is still visibility:hidden, so wait
+  // for the browser to commit the class change before moving focus in.
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => sheet.querySelector(FOCUSABLE)?.focus());
+  });
+}
+
+function closeSheet() {
+  if (!openSheetEl) return;
+
+  const sheet = openSheetEl;
+  const backdrop = $('#backdrop');
+  openSheetEl = null;
+
+  sheet.classList.remove('open');
+  backdrop.classList.remove('open');
+  document.body.classList.remove('no-scroll');
+
+  setTimeout(() => {
+    if (!sheet.classList.contains('open')) sheet.hidden = true;
+    if (!$('.sheet.open')) backdrop.hidden = true;
+  }, 320);
+
+  sheetOpener?.focus?.();
+  sheetOpener = null;
+}
+
+/* ==========================================================================
+   Keyboard
+   ========================================================================== */
+
+const ARROWS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
+/**
+ * A radiogroup and a chip group are single-stop widgets: Tab moves past the
+ * whole set, and the arrow keys move within it. Without this the format picker
+ * and the shop filters are buttons that merely look like radios and tabs.
+ */
+function moveWithinGroup(event) {
+  const step = ARROWS[event.key];
+  if (!step) return false;
+
+  const el = event.target.closest('.format-opt, .cat-chip');
+  if (!el) return false;
+
+  const group = el.closest('.format-opts, .cat-chips');
+  const items = $$('.format-opt, .cat-chip', group);
+  const next = items[(items.indexOf(el) + step + items.length) % items.length];
+
+  event.preventDefault();
+  next.focus();
+  next.click();
+  return true;
+}
+
+/** Keep Tab inside an open sheet, and let Escape dismiss it. */
+document.addEventListener('keydown', (event) => {
+  if (!openSheetEl) {
+    moveWithinGroup(event);
+    return;
+  }
+
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeSheet();
+    return;
+  }
+  if (event.key !== 'Tab') return;
+
+  const focusable = $$(FOCUSABLE, openSheetEl);
+  if (!focusable.length) return;
+
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+
+/* ==========================================================================
+   Persistent widgets
+
+   The Compassion Player and Margaret are chrome, not screens. They mount once
+   into the overlay root — which paint() never touches — so music keeps playing
+   and a conversation stays open while the visitor moves around the app. Only
+   one panel is open at a time, so neither can bury the other on a phone.
+   ========================================================================== */
+function mountWidgets() {
+  const dock = $('#widget-dock');
+  if (!dock) return;
+
+  /* Margaret is declared ahead of the player only because the two close
+     each other and one of the references has to be resolved at call time. */
+  let margaret;
+  const player = mountPlayer(dock, () => margaret?.close());
+  margaret = mountMargaret(dock, () => player?.close());
+}
+
 /* ==========================================================================
    Event delegation
    ========================================================================== */
@@ -415,6 +580,21 @@ document.addEventListener('click', (event) => {
   const hit = (selector) => event.target.closest(selector);
   let el;
 
+  /* --- overlays --- */
+  if ((el = hit('[data-close-sheet]'))) {
+    const then = el.dataset.then;
+    closeSheet();
+    if (then) setTimeout(() => go(then), 200);
+    return;
+  }
+  if ((el = hit('[data-open-sheet]'))) {
+    openSheet(el.dataset.openSheet);
+    return;
+  }
+  if (event.target.closest('#backdrop')) {
+    closeSheet();
+    return;
+  }
   /* --- fire-and-forget feedback --- */
   if ((el = hit('[data-toast]'))) {
     toast(el.dataset.toast);
@@ -425,23 +605,8 @@ document.addEventListener('click', (event) => {
     loadCompassionMessages();
     return;
   }
-
-  /* --- admin --- */
-  if ((el = hit('[data-admin-action]'))) {
-    adminAct(el.dataset.adminAction, el.dataset.id);
-    return;
-  }
-  if ((el = hit('[data-admin-filter]'))) {
-    state.adminFilter = el.dataset.adminFilter === 'approved' ? 'approved' : 'pending';
-    paintAdmin();
-    return;
-  }
-  if (hit('[data-admin-reload]')) {
-    loadAdminMessages();
-    return;
-  }
-  if (hit('[data-admin-signout]')) {
-    adminSignOut();
+  if ((el = hit('[data-pass-it-on]'))) {
+    sharePassItOn(el);
     return;
   }
 
@@ -474,12 +639,39 @@ document.addEventListener('click', (event) => {
     return;
   }
 
+  /* --- tools --- */
+  if (hit('[data-tools-toggle]')) {
+    state.toolsOpen = !state.toolsOpen;
+    refresh();
+    return;
+  }
+  if ((el = hit('[data-vcard]'))) {
+    exportContactCard(el.dataset.vcard);
+    return;
+  }
+
   /* --- shop --- */
+  if ((el = hit('[data-format]'))) {
+    const product = productById(el.dataset.formatProduct);
+    if (!product) return;
+    toast(`${FORMAT_SHORT[setFormat(product.id, el.dataset.format)]} selected`);
+    refresh();
+    return;
+  }
+  if ((el = hit('[data-save]'))) {
+    const product = productById(el.dataset.save);
+    if (!product) return;
+    toast(toggleSaved(product.id) ? 'Saved to My Library' : 'Removed from saved');
+    refresh();
+    return;
+  }
   if ((el = hit('[data-cat]'))) {
     if (!CATEGORIES.includes(el.dataset.cat)) return;
     state.category = el.dataset.cat;
     saveState();
     refresh();
+    const shown = PRODUCTS.filter((p) => p.cats.includes(state.category)).length;
+    announce(`${state.category}: ${shown} item${shown === 1 ? '' : 's'}`);
     return;
   }
   if ((el = hit('[data-remove]'))) {
@@ -495,6 +687,12 @@ document.addEventListener('click', (event) => {
     return;
   }
 
+  if ((el = hit('[data-forget-message]'))) {
+    forgetSharedMessage(Number(el.dataset.forgetMessage));
+    renderMySharedMessages();
+    return;
+  }
+
   /* --- plain navigation from a button --- */
   if ((el = hit('[data-go]'))) {
     event.preventDefault();
@@ -504,35 +702,14 @@ document.addEventListener('click', (event) => {
 
 document.addEventListener('input', (event) => {
   const form = event.target.closest('[data-compassion-form]');
-  if (form) updateCompassionForm(form);
+  if (!form) return;
+  updateCompassionForm(form);
+  saveMessageDraft(compassionFormValues(form));
 });
 
 document.addEventListener('change', (event) => {
   const form = event.target.closest('[data-compassion-form]');
   if (form) updateCompassionForm(form);
-});
-
-document.addEventListener('submit', (event) => {
-  const login = event.target.closest('[data-admin-login]');
-  if (login) {
-    event.preventDefault();
-    const passcode = String(new FormData(login).get('passcode') || '');
-    if (!passcode) return;
-    memoryPasscode = passcode;
-    rememberPasscode(passcode);
-    loadAdminMessages();
-    return;
-  }
-  const replyForm = event.target.closest('[data-admin-reply-form]');
-  if (replyForm) {
-    event.preventDefault();
-    const reply = replyForm.elements.reply.value.trim();
-    if (reply.length < 2) {
-      toast('Please write a reply first.');
-      return;
-    }
-    adminAct('reply', replyForm.dataset.id, { reply });
-  }
 });
 
 document.addEventListener('submit', async (event) => {
@@ -551,10 +728,9 @@ document.addEventListener('submit', async (event) => {
 
   const values = new FormData(form);
   try {
-    const response = await fetch(COMPASSION_API_URL, {
+    const response = await messageService({
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      signal: timeoutSignal(12000),
       body: JSON.stringify({
         displayName: values.get('displayName'),
         community: values.get('community'),
@@ -562,11 +738,15 @@ document.addEventListener('submit', async (event) => {
         consent: values.get('consent') === 'on',
         website: values.get('website'),
       }),
-    });
+    }, 12000);
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || 'Please try again in a moment.');
 
+    recordSharedMessage(compassionFormValues(form));
+    /* reset() would restore the draft the page was rendered with. */
     form.reset();
+    for (const name of ['displayName', 'community', 'message']) form.elements[name].value = '';
+    renderMySharedMessages();
     setCompassionFormStatus(
       form,
       'success',
@@ -588,5 +768,11 @@ document.addEventListener('submit', async (event) => {
    ========================================================================== */
 loadState();
 overlayRoot.innerHTML = overlays();
+mountWidgets();
 window.addEventListener('hashchange', renderRoute);
 renderRoute();
+
+if (!state.onboardingSeen) {
+  markOnboardingSeen();
+  requestAnimationFrame(() => openSheet('onboarding'));
+}

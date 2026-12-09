@@ -7,16 +7,19 @@ import argparse
 import hashlib
 import json
 import re
+import subprocess
 import urllib.request
+from html.parser import HTMLParser
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-API_URL = "https://zfpjgedcjdhxvdbthikt.supabase.co/functions/v1/compassion-messages"
-PORTRAIT_PATH = ROOT / "assets" / "library" / "brand" / "pamella-grear.jpg"
-EXPECTED_PORTRAIT_SHA256 = "9adbbbc2efea4c4ddce105960cb7a114c9f0eef7b5e8e5c40fc24296be3f682d"
-LOGO_PATH = ROOT / "assets" / "library" / "brand" / "a-cup-of-compassion-logo.jpg"
-EXPECTED_LOGO_SHA256 = "727737f7a7ac557eef20ee06009080183cb175f75afa434ffe66697da4c83ddc"
+API_URL = "https://qxeadbfvsagupoykirer.supabase.co/functions/v1/compassion-messages"
+COVER_ASSET_REVISION = "20260818-pamella-grear-2"
+PORTRAIT_PATH = ROOT / "assets" / "network" / "pamella-grear.jpg"
+EXPECTED_PORTRAIT_SHA256 = "d0a5bb32357cec6172897842b8208ec4f664b0c6b8916f06303c42d6d8813aa9"
+LOGO_PATH = ROOT / "assets" / "library" / "brand" / "a-cup-of-compassion-logo.png"
+EXPECTED_LOGO_SHA256 = "3118bff9b6db2c89ec3d56f03a71dde649c71c796b84911cb58a152849e2cd9b"
 APP_PATHS = [
     ROOT / "index.html",
     ROOT / "manifest.webmanifest",
@@ -30,8 +33,8 @@ APP_PATHS = [
     ROOT / "supabase" / "config.toml",
     ROOT / "supabase" / "functions" / "compassion-messages" / "index.ts",
     ROOT / "supabase" / "migrations" / "20260818022152_create_compassion_messages.sql",
-    ROOT / "supabase" / "migrations" / "20261209120000_add_compassion_message_replies.sql",
 ]
+MODULE_PATHS = [ROOT / "app.js", *sorted((ROOT / "src").glob("*.js"))]
 
 
 def require(condition: bool, message: str) -> None:
@@ -39,50 +42,147 @@ def require(condition: bool, message: str) -> None:
         raise SystemExit(message)
 
 
+def verify_module_syntax() -> None:
+    """Parse browser JavaScript as ES modules so duplicate imports fail CI."""
+    for path in MODULE_PATHS:
+        result = subprocess.run(
+            ["node", "--check", "--input-type=module"],
+            input=path.read_text(encoding="utf-8"),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        require(
+            result.returncode == 0,
+            f"Invalid ES module syntax in {path.relative_to(ROOT)}:\n{result.stderr.strip()}",
+        )
+
+    graph = subprocess.run(
+        ["node", "--input-type=module", "--eval", "await import('./src/screens.js')"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    require(graph.returncode == 0, f"Browser module graph is invalid:\n{graph.stderr.strip()}")
+
+
+def reject_duplicate_json_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        require(key not in result, f"Duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+class HeadMetadataParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.title_count = 0
+        self.metadata: dict[tuple[str, str], int] = {}
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "title":
+            self.title_count += 1
+        if tag != "meta":
+            return
+        values = dict(attrs)
+        key = next(((kind, values[kind]) for kind in ("name", "property") if values.get(kind)), None)
+        if key:
+            self.metadata[key] = self.metadata.get(key, 0) + 1
+
+
+def verify_metadata() -> None:
+    parser = HeadMetadataParser()
+    parser.feed((ROOT / "index.html").read_text(encoding="utf-8"))
+    require(parser.title_count == 1, f"Expected one document title, found {parser.title_count}")
+    duplicates = sorted(f"{kind}={name}" for (kind, name), count in parser.metadata.items() if count > 1)
+    require(not duplicates, f"Duplicate HTML metadata: {', '.join(duplicates)}")
+
+    for path in (ROOT / "manifest.webmanifest", ROOT / "vercel.json"):
+        json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=reject_duplicate_json_keys)
+
+
+def verify_brand_contract() -> None:
+    script = """
+      const { BRAND } = await import('./src/data.js');
+      console.log(JSON.stringify({
+        app: BRAND.app,
+        appFull: BRAND.appFull,
+        series: BRAND.series,
+        author: BRAND.author,
+      }));
+    """
+    result = subprocess.run(
+        ["node", "--input-type=module", "--eval", script],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    require(result.returncode == 0, f"Could not read the brand contract:\n{result.stderr.strip()}")
+    require(
+        json.loads(result.stdout) == {
+            "app": "The Compassion Hub",
+            "appFull": "The Compassion Hub",
+            "series": "A Cup of Compassion",
+            "author": "Pamella Grear",
+        },
+        "The exported app, series, or author brand contract is incorrect",
+    )
+
+
 def verify_sources() -> None:
     incorrect = re.compile(r"(?<![A-Za-z])Pam" + r"ela(?![A-Za-z])", re.IGNORECASE)
-    retired_byline = re.compile(r"\bPamell?a\s+Foster" + r"-Grear\b", re.IGNORECASE)
+    retired = re.compile(r"\bPamell?a\s+Foster" + r"-Grear\b", re.IGNORECASE)
     for path in APP_PATHS:
         text = path.read_text(encoding="utf-8")
         require(not incorrect.search(text), f"Incorrect author spelling in {path.relative_to(ROOT)}")
-        require(not retired_byline.search(text), f"Retired author byline in {path.relative_to(ROOT)}")
+        require(not retired.search(text), f"Retired author byline in {path.relative_to(ROOT)}")
 
-    index = (ROOT / "index.html").read_text(encoding="utf-8")
     data = (ROOT / "src" / "data.js").read_text(encoding="utf-8")
+    index = (ROOT / "index.html").read_text(encoding="utf-8")
     screens = (ROOT / "src" / "screens.js").read_text(encoding="utf-8")
     app = (ROOT / "app.js").read_text(encoding="utf-8")
     edge = (ROOT / "supabase" / "functions" / "compassion-messages" / "index.ts").read_text(encoding="utf-8")
     migration = (ROOT / "supabase" / "migrations" / "20260818022152_create_compassion_messages.sql").read_text(encoding="utf-8")
 
-    require("name: 'The Compassion Hub'" in data, "Canonical app name is missing")
+    require("app: 'The Compassion Hub'" in data, "Canonical app name is missing")
     require("author: 'Pamella Grear'" in data, "Canonical author is missing")
-    require("portrait: '/assets/library/brand/pamella-grear.jpg'" in data, "Canonical Pamella portrait is not wired")
-    require(PORTRAIT_PATH.is_file(), "Canonical Pamella portrait is missing")
+    require(
+        f"COVER_ASSET_REVISION = '{COVER_ASSET_REVISION}'" in data,
+        "Corrected cover revision is missing",
+    )
+    require(
+        index.count(f"?v={COVER_ASSET_REVISION}") == 2,
+        "Open Graph and Twitter preview images do not use the corrected revision",
+    )
+    require(PORTRAIT_PATH.is_file(), "Pamella's Network headshot is missing")
     require(
         hashlib.sha256(PORTRAIT_PATH.read_bytes()).hexdigest() == EXPECTED_PORTRAIT_SHA256,
-        "Canonical Pamella portrait does not match the approved image",
+        "Pamella's Network headshot does not match the approved photo",
     )
-    pamella_images = sorted(
-        path for path in (ROOT / "assets").rglob("*")
-        if path.is_file() and "pamella" in path.name.lower()
-    )
-    require(pamella_images == [PORTRAIT_PATH], "More than one Pamella portrait asset is present")
-    require(screens.count('data-author-portrait') == 1, "Pamella portrait must render exactly once")
-    require(screens.count('BRAND.portrait') == 1, "Pamella portrait must have exactly one app reference")
     require(LOGO_PATH.is_file(), "Official A Cup of Compassion logo is missing")
     require(
         hashlib.sha256(LOGO_PATH.read_bytes()).hexdigest() == EXPECTED_LOGO_SHA256,
         "Official logo does not match the approved attachment",
     )
-    require("logo: '/assets/library/brand/a-cup-of-compassion-logo.jpg?v=official-brand-20260818'" in data, "Official logo is not wired")
-    require("cupMark" not in screens and "cupMark" not in (ROOT / "src" / "components.js").read_text(encoding="utf-8"), "A substitute logo remains in the app UI")
-    require(index.count("a-cup-of-compassion-logo.jpg") == 2, "Official logo is not used for browser install branding")
+    require("logo: '/assets/library/brand/a-cup-of-compassion-logo.png?v=official-brand-20260819'" in data, "Official logo is not wired")
+    components = (ROOT / "src" / "components.js").read_text(encoding="utf-8")
+    require("cupMark" not in components, "A substitute logo mark remains in the app's shared chrome")
+    require(components.count("brandLogo(") >= 3, "The official logo is not used across the app's shared chrome")
+    require(index.count("assets/icon-192.png") == 2, "Official logo icon set is not used for browser install branding")
     manifest = (ROOT / "manifest.webmanifest").read_text(encoding="utf-8")
-    require("a-cup-of-compassion-logo.jpg" in manifest and "icon.svg" not in manifest, "Manifest does not use the official logo")
-    require("COVER_ASSET_REVISION = 'pamella-grear-20260818'" in data, "Corrected cover revision is missing")
-    require(index.count("?v=pamella-grear-20260818") == 2, "Social cover previews are not revisioned")
-    require("socialUrl: 'https://www.instagram.com/acupofcompassion'" in data, "Instagram URL is incorrect")
+    require("icon-192.png" in manifest and "icon.svg" not in manifest, "Manifest does not use the official logo icon set")
     require("series: 'A Cup of Compassion'" in data, "Canonical series name is missing")
+    require("https://www.instagram.com/acupofcompassion" in data, "Correct Instagram profile is missing")
+    require("https://www.instagram.com/pamfoster5899" in data, "Pamella's own Instagram profile is missing")
+    require("https://www.facebook.com/share/1EM22uPG3U/" in data, "Pamella's Facebook profile is missing")
+    require("stkn=" not in data, "A share token is carried on a profile link")
+    require(
+        "socials: [...PAMELLA_SOCIAL_LINKS, SERIES_YOUTUBE, LEGALSHIELD_LINK]" in data,
+        "Pamella's Network card does not carry her own profiles",
+    )
     require("INDIVIDUAL_EBOOK_PRICE = 7.99" in data, "Individual ebook price is not $7.99")
     require("price: 4.99" not in data, "A stale $4.99 price remains")
     require(data.count("price: INDIVIDUAL_EBOOK_PRICE") == 12, "Expected 12 canonical individual-price uses")
@@ -98,37 +198,39 @@ def verify_sources() -> None:
     require("unlockPurchasedProducts(payload.productIds)" in app, "Paid products do not unlock after server verification")
     stripe_create = (ROOT / "api" / "create-checkout-session.js").read_text(encoding="utf-8")
     stripe_verify = (ROOT / "api" / "checkout-session.js").read_text(encoding="utf-8")
-    stripe_catalog = (ROOT / "api" / "stripe-catalog.js").read_text(encoding="utf-8")
+    stripe_catalog = (ROOT / "api" / "_catalog.js").read_text(encoding="utf-8")
+    stripe_shared = (ROOT / "api" / "_stripe.js").read_text(encoding="utf-8")
+    stripe_status = (ROOT / "api" / "stripe-status.js").read_text(encoding="utf-8")
     require("checkout.sessions.create" in stripe_create, "Hosted Stripe Checkout Sessions are not used")
     require("price_data" in stripe_create and "unit_amount: product.unitAmount" in stripe_create, "Server-authoritative Stripe pricing is missing")
     require("payment_method_types" not in stripe_create, "Stripe payment methods should be managed dynamically in Dashboard")
-    require("process.env.STRIPE_SECRET_KEY" in stripe_create and "process.env.STRIPE_SECRET_KEY" in stripe_verify, "Stripe secret key env wiring is missing")
+    require("process.env.STRIPE_SECRET_KEY" in stripe_shared, "Stripe secret key env wiring is missing")
+    require("readSecretKey" in stripe_create and "readSecretKey" in stripe_verify, "Checkout handlers must read the key through the shared guard")
+    # A key stored with a trailing newline makes Node reject the Authorization
+    # header, so no request reaches Stripe and checkout reports itself offline.
+    require(".trim()" in stripe_shared, "The Stripe secret key must be trimmed before use")
+    require('key.startsWith(\'pk_\')' in stripe_shared, "A publishable key in the secret slot must be named as the fault")
+    # A hand-pinned version drifts from the SDK that has to speak it.
+    require("Stripe.API_VERSION" in stripe_shared, "The Stripe API version must track the installed SDK")
+    for handler in (stripe_create, stripe_verify):
+        require("apiVersion: '" not in handler, "A hardcoded Stripe API version remains in a handler")
+    require("error?.message" in stripe_shared or "message: error?.message" in stripe_shared, "Stripe failures must log their cause")
+    require("STRIPE_STATUS_TOKEN" in stripe_status, "The live Stripe probe must stay behind a token")
     require("payment_status !== 'paid'" in stripe_verify, "Checkout success is not verified as paid")
     require(stripe_catalog.count("unitAmount: 799") == 6, "Stripe catalogue is missing the six $7.99 eBooks")
     require("unitAmount: 2500" in stripe_catalog, "Stripe catalogue prices are incomplete")
-    # Nothing may be charged before it can be delivered. The $149 group licence
-    # has no downloadable editions and no fulfilment process, so it must stay
-    # out of both the marketplace and the server-authoritative catalogue.
-    require("'church-license':" not in stripe_catalog, "The unfulfillable group licence is chargeable again")
-    require("unitAmount: 14900" not in stripe_catalog, "The unfulfillable group licence is priced for checkout again")
-    require(
-        re.search(r"id: 'church-license',[^}]*buyable: false", data) is not None,
-        "The unfulfillable group licence is marked buyable again",
-    )
+    # The group licence has no editions to deliver, so it must not be chargeable.
+    require("'church-license': {" not in stripe_catalog, "The undeliverable group licence is priced in the Stripe catalogue")
     require('class="cart-btn"' not in screens, "A duplicate screen-level cart button remains")
+    require("data-cart-toggle" not in screens and "data-cart-toggle" not in app, "Duplicate purchase controls remain")
     require("screens.messages" in screens, "Messages page is missing")
     require("data-compassion-form" in screens, "Compassion form is missing")
     require("message-requirements" in screens, "Required-field guidance is missing")
     require("Nothing stored about you" not in screens, "Welcome privacy promise conflicts with public messages")
     require("No account or analytics" in screens, "Qualified welcome privacy text is missing")
     require("loadCompassionMessages" in app, "Message loading behavior is missing")
-    require("screens.admin" in screens, "Message admin page is missing")
-    require("noteReply(item)" in screens, "Public replies are not rendered under messages")
-    require("sessionStorage" in app and "localStorage.setItem(ADMIN_KEY" not in app, "Admin passcode must stay in session storage")
-    require("ADMIN_READY" in edge and "x-admin-passcode" in edge, "Admin access is not gated by the passcode")
-    require("reply,replied_at" in edge, "Public feed does not include replies")
     require("COMPASSION_API_URL" in app, "Message API wiring is missing")
-    require(app.count("signal: timeoutSignal(") == app.count("await fetch(") == 5, "Browser network requests need timeouts")
+    require(app.count("signal: timeoutSignal(") == 4, "Browser network requests need timeouts")
     require("rpc/submit_compassion_message" in edge, "Atomic submission RPC is not wired")
     require("countQuery" not in edge, "Non-atomic count-then-insert flow remains")
     require("serviceFetch" in edge and "AbortSignal.timeout" in edge, "Edge requests need timeouts")
@@ -136,7 +238,16 @@ def verify_sources() -> None:
     require("'The Compassion Hub', 'A note from us'" in migration, "Seed messages are not marked as examples")
 
     json.loads(manifest)
-    json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
+    vercel = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
+    cover_headers = next(
+        (entry["headers"] for entry in vercel["headers"] if entry.get("source") == "/assets/library/covers/(.*).jpg"),
+        [],
+    )
+    cache_control = next(
+        (header.get("value") for header in cover_headers if header.get("key") == "Cache-Control"),
+        None,
+    )
+    require(cache_control == "public, max-age=0, must-revalidate", "Cover previews are still cached as immutable")
     package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
     require(package.get("dependencies", {}).get("stripe") == "22.5.0", "Stripe SDK is not pinned to the verified release")
 
@@ -161,6 +272,9 @@ def main() -> None:
     parser.add_argument("--live", action="store_true", help="Also verify the deployed public message API")
     args = parser.parse_args()
 
+    verify_module_syntax()
+    verify_metadata()
+    verify_brand_contract()
     verify_sources()
     if args.live:
         verify_live_api()

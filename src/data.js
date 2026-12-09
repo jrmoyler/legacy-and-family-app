@@ -20,29 +20,108 @@
  */
 
 import {
-  homeIcon, booksIcon, bookIcon, cartIcon, clipboardIcon, messageIcon,
+  homeIcon, booksIcon, bookIcon, cartIcon, clipboardIcon, messageIcon, peopleIcon, shelfIcon,
 } from './icons.js';
 
 /* ==========================================================================
    Brand (Bible §1, §6, §7)
    ========================================================================== */
 
+/**
+ * Two names live here, and they are not interchangeable.
+ *
+ * `app` is the product the reader opens: the Compassion Hub. `name` is the
+ * publishing imprint and book series the Hub carries — A Cup of Compassion —
+ * and it stays on every book footer, disclaimer, and copyright line, because
+ * that is what is printed inside the editions themselves.
+ */
+export const COMPASSION_ESTATES_URL = 'https://compassion-estates.vercel.app/';
+export const FUTURE_CHAMPS_URL = 'https://future-champs-website.vercel.app/';
+
 export const BRAND = {
-  name: 'The Compassion Hub',
+  name: 'A Cup of Compassion',
   series: 'A Cup of Compassion',
+  app: 'The Compassion Hub',
+  appBy: 'A Cup of Compassion',
+  appFull: 'The Compassion Hub',
   tagline: 'Build it. Document it. Pass it on.',
   author: 'Pamella Grear',
-  portrait: '/assets/library/brand/pamella-grear.jpg',
-  logo: '/assets/library/brand/a-cup-of-compassion-logo.jpg?v=official-brand-20260818',
+  logo: '/assets/library/brand/a-cup-of-compassion-logo.png?v=official-brand-20260819',
   authorTagline: 'Author | Legacy Advocate | Community Leader | Compassion Educator',
+  headshot: '/assets/network/pamella-grear.jpg',
   publisher: 'Pam Grear Publishing LLC · Columbus, Ohio',
   site: 'www.acupofcompassion.com',
   email: 'pamella@acupofcompassion.com',
   social: '@acupofcompassion',
-  socialUrl: 'https://www.instagram.com/acupofcompassion',
   closing: 'Keep on giving. Keep on being.',
   blessing: 'Blessings.',
 };
+
+/**
+ * The series' own channel, supplied and confirmed by Pamella directly — which
+ * is what the app was waiting on before linking any of it (Bible §11).
+ */
+const SERIES_YOUTUBE = {
+  id: 'youtube',
+  label: 'YouTube',
+  handle: '@acupofcompassion7490',
+  url: 'https://youtube.com/@acupofcompassion7490?si=qkfTArSfOUSsmA-u',
+};
+
+/**
+ * The series' accounts, printed in the sidebar and the footer on every screen.
+ * @acupofcompassion is the series' own handle, not Pamella's personal one —
+ * hers are PAMELLA_SOCIAL_LINKS, and her Network card carries those instead.
+ */
+/**
+ * Pamella's digital business card. The card itself is a standalone page
+ * (card.html, served at /card) so it can be shared as a plain link; the app
+ * points at it from Home, About, the sidebar, and the phone app bar.
+ */
+export const BUSINESS_CARD = {
+  href: '/card',
+  image: '/assets/card/Pamella-Grear-digital-card.png',
+  imageName: 'Pamella-Grear-digital-card.png',
+  vcard: '/assets/card/Pamella-Grear.vcf',
+  vcardName: 'Pamella-Grear.vcf',
+};
+
+export const SOCIAL_LINKS = [
+  {
+    id: 'instagram',
+    label: 'Instagram',
+    handle: '@acupofcompassion',
+    url: 'https://www.instagram.com/acupofcompassion',
+  },
+  SERIES_YOUTUBE,
+];
+
+/**
+ * Pamella's own profiles, supplied and confirmed by her directly (Bible §11).
+ *
+ * The Instagram address she gave carried a share token and a QR campaign tag.
+ * Both identify the share she sent rather than the profile, and the token
+ * expires, so only the canonical profile path is kept. The Facebook address is
+ * the share URL exactly as she supplied it: Facebook resolves it to her
+ * profile, and the profile's own address is not known here to put in its place.
+ */
+export const PAMELLA_SOCIAL_LINKS = [
+  {
+    id: 'instagram',
+    label: 'Instagram',
+    handle: '@pamfoster5899',
+    url: 'https://www.instagram.com/pamfoster5899',
+  },
+  {
+    id: 'facebook',
+    label: 'Facebook',
+    handle: 'Pamella Grear',
+    url: 'https://www.facebook.com/share/1EM22uPG3U/',
+  },
+];
+
+/** The canonical footer that appears on every book (Bible §1). */
+export const FOOTER_LINE = `${BRAND.site} | ${BRAND.email} | ${BRAND.social}`;
 
 /** Verbatim from Bible §7 — do not rewrite. */
 export const ABOUT_AUTHOR = [
@@ -58,6 +137,29 @@ export const PERSONAL_INVITATION =
 /** Verbatim from Bible §7 — the fix for defect L1. */
 export const LEGAL_POSITIONING = 'We do not prepare legal documents. We help families arrive prepared.';
 
+/**
+ * The first-visit welcome message, condensed from Pamella's welcome letter.
+ * Shown once, in the onboarding sheet — never as a wall of the full letter.
+ * Points at screens that actually exist in this app (Bible §1's rule against
+ * promising what has not been built applies here too).
+ */
+export const ONBOARDING = {
+  eyebrow: `A note from ${BRAND.author}`,
+  title: 'Welcome to The Compassion Hub',
+  letter: [
+    'It is my honor to welcome you into a community built on one simple belief: compassion has the power to change lives, strengthen families, and transform generations.',
+    'Whether you are here to preserve your family history, organize your legacy, or simply grow into the person you were created to be, The Compassion Hub is a place to learn, a place to grow, and a place to build something that outlasts you.',
+  ],
+  quote: 'Compassion is love put into action.',
+  featuresLabel: 'What you’ll find here',
+  features: [
+    { title: 'Six free books', body: 'The full Compassion series, ready to read in the app.' },
+    { title: 'The Legacy Inventory', body: 'A free, printable worksheet for what your family will need to know.' },
+    { title: 'The shop', body: 'Full editions, the Companion Workbook, and The Compassion Legacy Journal.' },
+  ],
+  closing: 'Welcome home.',
+};
+
 /* ==========================================================================
    Navigation
    ========================================================================== */
@@ -69,6 +171,26 @@ export const TABS = [
   { id: 'legacy', label: 'Legacy', icon: clipboardIcon },
   { id: 'shop', label: 'Shop', icon: cartIcon },
   { id: 'messages', label: 'Messages', icon: messageIcon },
+];
+
+/**
+ * Tools: the two screens that are about the reader's own material and the
+ * people around it, rather than about the series. They hang off one button in
+ * the sidebar and one tab on a phone.
+ */
+export const TOOLS = [
+  {
+    id: 'library',
+    label: 'My Library',
+    icon: shelfIcon,
+    blurb: 'Everything you have saved or bought, with both file formats ready to download.',
+  },
+  {
+    id: 'network',
+    label: 'Network',
+    icon: peopleIcon,
+    blurb: 'The people Pamella works alongside, and how to reach each of them directly.',
+  },
 ];
 
 /** Which nav tab should read as current for a given screen. */
@@ -85,12 +207,68 @@ export const TAB_OF = {
   checkout: 'shop',
   'checkout-success': 'shop',
   messages: 'messages',
+  tools: 'tools',
+  library: 'tools',
+  network: 'tools',
 };
 
-export const COMPASSION_API_URL =
-  'https://zfpjgedcjdhxvdbthikt.supabase.co/functions/v1/compassion-messages';
+/* The wall is read and written through this origin first (api/messages.js);
+   the Edge Function is the fallback for a deployment without its Supabase key. */
+export const COMPASSION_API_URL = '/api/messages';
+export const COMPASSION_FALLBACK_URL =
+  'https://qxeadbfvsagupoykirer.supabase.co/functions/v1/compassion-messages';
+
+/**
+ * The six welcome notes the wall's migration seeds as approved. Shown, clearly
+ * labelled as notes from the Hub itself, when the live wall cannot be reached,
+ * so the page is never just an error. Kept word for word with
+ * supabase/migrations/20260818022152_create_compassion_messages.sql.
+ */
+export const WALL_STARTER_NOTES = [
+  'You are not alone in this season. Take a breath, release what you cannot carry, and trust that good days are still ahead.',
+  'May you remember that small steps still move you forward. Be gentle with yourself today.',
+  'You are deeply loved. Let that truth be the anchor that holds you steady no matter what comes.',
+  'Some days are harder than others. Keep choosing hope—one moment, one breath, one step at a time.',
+  'Kindness you show today may be the light someone else needs to keep going. Thank you for being that light.',
+  'There is purpose in your story. What you have been through can become a source of strength for someone else.',
+].map((message, i) => ({
+  id: `starter-${i + 1}`,
+  display_name: 'The Compassion Hub',
+  community: 'A note from us',
+  message,
+  created_at: '',
+}));
 
 export const INDIVIDUAL_EBOOK_PRICE = 7.99;
+
+/* ==========================================================================
+   File formats
+   ========================================================================== */
+
+/**
+ * Every paid title ships as both a PDF and an EPUB, and the reader says which
+ * one they actually want before they buy. `both` is the default because it
+ * costs the same and covers the reader who prints at home and reads on a phone.
+ */
+export const FORMATS = [
+  { id: 'both', label: 'Both formats', sub: 'PDF and EPUB — recommended' },
+  { id: 'pdf', label: 'PDF only', sub: 'Fixed layout, best for printing' },
+  { id: 'epub', label: 'EPUB only', sub: 'Reflowable, best for e-readers and phones' },
+];
+
+export const DEFAULT_FORMAT = 'both';
+export const FORMAT_IDS = FORMATS.map((f) => f.id);
+/** Short form for cart lines and library rows. */
+export const FORMAT_SHORT = { both: 'PDF + EPUB', pdf: 'PDF', epub: 'EPUB' };
+
+/**
+ * Cover JPGs previously shipped with a one-year immutable cache lifetime.
+ * Keep a shared revision on every preview URL so mobile `src`, desktop
+ * `srcset`, full-size links, and social previews all move together whenever
+ * corrected artwork is published.
+ */
+export const COVER_ASSET_REVISION = '20260818-pamella-grear-2';
+const revisionedCover = (path) => `${path}?v=${COVER_ASSET_REVISION}`;
 
 /* ==========================================================================
    The books and their verified download editions
@@ -103,23 +281,40 @@ export const BOOK_STATUS = {
   drafting: { label: 'Being written', tone: 'neutral' },
 };
 
+/**
+ * Every publication is addressed by one slug. The two download editions and
+ * the two cover renditions all hang off it, so a title can never end up with
+ * a PDF from one book and a cover from another.
+ *
+ * The covers are the production cover art lifted out of the EPUBs at
+ * 1600 x 2560 by tools/extract_library_covers.py, with a 640px thumbnail for
+ * grids. Both are listed with checksums in assets/library/catalog.json.
+ */
 const bookAssets = (slug) => ({
   epub: `/assets/library/epub/${slug}.epub`,
   pdf: `/assets/library/pdf/${slug}.pdf`,
+  cover: revisionedCover(`/assets/library/covers/${slug}.jpg`),
+  coverThumb: revisionedCover(`/assets/library/covers/thumbs/${slug}.jpg`),
 });
 
-// Bump this whenever corrected cover artwork is published. These assets are
-// intentionally stable on disk for EPUB verification, while the revisioned
-// URL forces browsers and social previews to request the current cover.
-const COVER_ASSET_REVISION = 'pamella-grear-20260818';
-const coverImage = (slug) => `/assets/library/covers/${slug}.jpg?v=${COVER_ASSET_REVISION}`;
+/**
+ * Commissioned illustrated covers for resources that are not embedded inside
+ * an EPUB. They use the same full/thumbnail contract as the production books,
+ * so every grid and detail screen can render them through `coverArt()`.
+ */
+const productCoverAssets = (slug) => ({
+  cover: revisionedCover(`/assets/library/covers/products/${slug}.jpg`),
+  coverThumb: revisionedCover(`/assets/library/covers/products/thumbs/${slug}.jpg`),
+});
+
+/** The flagship series cover displayed on the Compassion Hub home page. */
+export const HOME_COVER = productCoverAssets('A-Cup-of-Compassion-Home');
 
 export const BOOKS = [
   {
     id: 'benefit', seriesLabel: 'Book 1', title: 'The Benefit of Having Compassion', designId: 'DAHPs1e2Od0',
     pages: 25, words: '≈4,200 words', status: 'ready', price: INDIVIDUAL_EBOOK_PRICE,
     assets: bookAssets('A-Cup-of-Compassion-01-The-Benefit-of-Having-Compassion'),
-    cover: coverImage('A-Cup-of-Compassion-01-The-Benefit-of-Having-Compassion'),
     blurb: 'The doorway into the series: compassion as a practice you can learn, model, and make visible.',
     anchor: { text: 'If ye have faith as a grain of mustard seed, ye shall say unto this mountain, Remove hence to yonder place; and it shall remove; and nothing shall be impossible unto you.', ref: 'Matthew 17:20 · KJV' },
     spine: ['Compassion learned at home - Pastor Foster as the model', 'What compassion actually is, and what it costs', 'Everyday care: kitchen herbs and oils, in traditional-use framing', 'The compassion crisis, and why self-compassion comes first', 'The forty seconds that measurably change a patient’s outcome', 'Family Keepers, and compassion organised into service'],
@@ -129,7 +324,6 @@ export const BOOKS = [
     id: 'nurtured', seriesLabel: 'Book 2', title: 'Are You Born in Compassion or Nurtured in It?', designId: 'DAHPtMCqeWs',
     pages: 22, words: '≈1,600 words', status: 'ready', price: INDIVIDUAL_EBOOK_PRICE,
     assets: bookAssets('A-Cup-of-Compassion-02-Born-or-Nurtured-in-Compassion'),
-    cover: coverImage('A-Cup-of-Compassion-02-Born-or-Nurtured-in-Compassion'),
     blurb: 'The question the whole series turns on, put to real people and answered in their own words.',
     anchor: { text: 'But the fruit of the Spirit is love, joy, peace, longsuffering, gentleness, goodness, faith, Meekness, temperance: against such there is no law.', ref: 'Galatians 5:22-23 · KJV' },
     spine: ['Made in the image - where the argument starts', 'And where it complicates: all have sinned', 'Voices for “born in it”', 'Voices for “nurtured into it”', 'Compassion as a choice you keep making', 'Reflection questions, and Pouring the Cup'],
@@ -138,8 +332,7 @@ export const BOOKS = [
   {
     id: 'legacy', seriesLabel: 'Book 3', title: 'Compassion and Legacy', designId: 'DAHPxYb83RQ',
     pages: 26, words: '≈1,800 words', status: 'ready', price: INDIVIDUAL_EBOOK_PRICE,
-    assets: bookAssets('A-Cup-of-Compassion-03-Compassion-and-Legacy'),
-    cover: coverImage('A-Cup-of-Compassion-03-Compassion-and-Legacy'), flagship: true,
+    assets: bookAssets('A-Cup-of-Compassion-03-Compassion-and-Legacy'), flagship: true,
     blurb: 'Compassion that outlives you has to be written down. A practical invitation to prepare with purpose.',
     anchor: { text: 'A good man leaveth an inheritance to his children’s children: and the wealth of the sinner is laid up for the just.', ref: 'Proverbs 13:22 · KJV' },
     spine: ['What happens to a family with no plan', 'Compassion is intentional, or it is only a feeling', 'Generational wealth, defined honestly', 'Getting started with a licensed attorney', 'The Legacy Inventory, page by page'],
@@ -149,7 +342,6 @@ export const BOOKS = [
     id: 'confusion', seriesLabel: 'Book 4', title: 'Compassion or Confusion?', designId: 'DAHPpCDXy-s',
     pages: 15, words: '≈3,100 words', status: 'ready', price: INDIVIDUAL_EBOOK_PRICE,
     assets: bookAssets('A-Cup-of-Compassion-04-Compassion-or-Confusion'),
-    cover: coverImage('A-Cup-of-Compassion-04-Compassion-or-Confusion'),
     blurb: 'A reflective guide to recognizing the difference between compassionate love, self-abandonment, and patterns that diminish your voice.',
     anchor: null,
     spine: ['When love starts to feel unclear', 'Compassion is not self-abandonment', 'The pattern tells the truth', 'Boundaries can be gentle and firm', 'Choose the love that lifts'], scriptures: [],
@@ -158,7 +350,6 @@ export const BOOKS = [
     id: 'commitment', seriesLabel: 'Book 5', title: 'Compassion and Commitment', designId: 'DAHPpbNcwyE',
     pages: 16, words: '≈3,200 words', status: 'ready', price: INDIVIDUAL_EBOOK_PRICE,
     assets: bookAssets('A-Cup-of-Compassion-05-Compassion-and-Commitment'),
-    cover: coverImage('A-Cup-of-Compassion-05-Compassion-and-Commitment'),
     blurb: 'A faith-centered relationship guide to practicing compassion, commitment, honest communication, and daily repair.',
     anchor: { text: 'Two are better than one; because they have a good reward for their labour… and a threefold cord is not quickly broken.', ref: 'Ecclesiastes 4:9-12 · KJV' },
     spine: ['A relationship is a daily practice', 'What compassion brings to love', 'Commitment gives love a foundation', 'When a relationship feels like confinement', 'Seven daily practices and an action plan'],
@@ -168,7 +359,6 @@ export const BOOKS = [
     id: 'companionship', seriesLabel: 'Book 6', title: 'Compassion and Companionship', designId: 'DAHQDC0Itq0',
     pages: 16, words: '≈3,000 words', status: 'ready', price: INDIVIDUAL_EBOOK_PRICE,
     assets: bookAssets('A-Cup-of-Compassion-06-Compassion-and-Companionship'),
-    cover: coverImage('A-Cup-of-Compassion-06-Compassion-and-Companionship'),
     blurb: 'Companionship is compassion that stays: friendship that has carried weight across decades, distance, and ordinary days.',
     anchor: { text: 'It is of the LORD’s mercies that we are not consumed, because his compassions fail not. They are new every morning: great is thy faithfulness.', ref: 'Lamentations 3:22-23 · KJV' },
     spine: ['Compassionship: naming a kind of friendship that stays', 'Friendships that survive distance and decades', 'Milestones, memory, and showing up', 'Becoming neighbours again', 'Acts of compassionship in ordinary life'],
@@ -196,8 +386,10 @@ export const PRODUCTS = [
     buyable: true,
     free: true,
     goTo: 'legacy',
-    assets: bookAssets('A-Cup-of-Compassion-Legacy-Inventory-Workbook'),
-    cover: coverImage('A-Cup-of-Compassion-Legacy-Inventory-Workbook'),
+    assets: {
+      ...bookAssets('A-Cup-of-Compassion-Legacy-Inventory-Workbook'),
+      ...productCoverAssets('A-Cup-of-Compassion-Legacy-Inventory-Workbook-Illustrated'),
+    },
     note: '10 pages · PDF & EPUB',
     about: 'Pulled straight out of Compassion and Legacy: every asset, policy, document, heirloom, and story your family will need you to have written down. Open it, print it, and fill it in on paper or on your own device. Nothing you write is sent anywhere.',
   },
@@ -210,6 +402,10 @@ export const PRODUCTS = [
     cats: ['Free'],
     buyable: true,
     free: true,
+    /* Drawn in the browser by src/cards.js from the forty-seconds lesson, so
+       the free download is real and needs no email address. */
+    card: 'forty',
+    assets: productCoverAssets('A-Cup-of-Compassion-40-Second-Compassion-Card'),
     note: 'One page · bulletin insert',
     about: 'A single page for a church bulletin or a break room wall: what forty seconds of real attention does for a person, and the four things to do with them.',
   },
@@ -270,8 +466,10 @@ export const PRODUCTS = [
     badge: '',
     cats: ['Companions'],
     buyable: true,
-    assets: bookAssets('A-Cup-of-Compassion-Companion-Workbook'),
-    cover: coverImage('A-Cup-of-Compassion-Companion-Workbook'),
+    assets: {
+      ...bookAssets('A-Cup-of-Compassion-Companion-Workbook'),
+      ...productCoverAssets('A-Cup-of-Compassion-Companion-Workbook-Illustrated'),
+    },
     note: '28 pages · PDF & EPUB',
     about: 'Seven parts for every book in the series: overview, key concepts, reflection, a guided exercise, journaling pages, a discussion guide, and action steps. Built for kitchen tables and small groups alike.',
   },
@@ -284,8 +482,12 @@ export const PRODUCTS = [
     badge: 'SALE',
     cats: ['Companions'],
     buyable: true,
-    assets: { pdf: '/assets/library/pdf/The-Compassion-Legacy-Journal.pdf' },
-    cover: coverImage('The-Compassion-Legacy-Journal'),
+    assets: {
+      pdf: '/assets/library/pdf/The-Compassion-Legacy-Journal.pdf',
+      cover: revisionedCover('/assets/library/covers/The-Compassion-Legacy-Journal.jpg'),
+      coverThumb: revisionedCover('/assets/library/covers/thumbs/The-Compassion-Legacy-Journal.jpg'),
+      coverFit: 'contain',
+    },
     note: '13 pages · illustrated PDF · twelve guided letters',
     about: 'Twelve guided letters for the people you love, the generations you may never meet, and the people trusted to carry your legacy forward. Each prompt helps you preserve the meaning behind the plans, property, stories, and acts of compassion you leave behind.',
   },
@@ -300,12 +502,13 @@ export const PRODUCTS = [
     // document, the per-congregation copy counting, and the invoice — and none
     // of that exists yet. Every other paid product resolves to downloadable
     // editions through `assets`, `includes`, or `includesProducts`; this one
-    // resolves to nothing, so selling it would take $149 and deliver no files.
-    // It is also absent from api/stripe-catalog.js, which is what actually
+    // resolves to cover art only, so selling it would take $149 and deliver no
+    // files. It is also absent from api/_catalog.js, which is what actually
     // stops the charge. Restore `buyable: true` and the catalogue entry
     // together, once fulfilment is real.
     buyable: false,
-    status: 'In production',
+    status: 'Coming soon',
+    assets: productCoverAssets('A-Cup-of-Compassion-Church-Small-Group-Licence'),
     note: '25 copies · one invoice',
     about: `Twenty-five copies of the collection for a congregation, a ministry, or a small group, on a single invoice. One study, one language, everybody on the same page. The licence is not on sale yet — write to ${BRAND.email} to hear when it opens.`,
   },
@@ -343,6 +546,7 @@ export const PRODUCTS = [
     cats: ['Companions'],
     buyable: false,
     status: 'In production',
+    assets: productCoverAssets('A-Cup-of-Compassion-Family-Legacy-Conversation-Kit'),
     note: 'Scripts & checklists',
     about: 'Word-for-word scripts for raising estate planning with a parent who will not discuss it, a sibling who resents it, or an adult child who thinks it is morbid — plus the inventory and a first-72-hours checklist.',
   },
@@ -355,6 +559,7 @@ export const PRODUCTS = [
     cats: ['Companions'],
     buyable: false,
     status: 'Planned',
+    assets: productCoverAssets('A-Cup-of-Compassion-30-Day-Devotional'),
     note: '30 days · KJV',
     about: 'A month of short readings, each anchored in a KJV passage, each ending with one thing to actually do that day.',
   },
@@ -367,6 +572,7 @@ export const PRODUCTS = [
     cats: ['Companions'],
     buyable: false,
     status: 'Planned',
+    assets: productCoverAssets('A-Cup-of-Compassion-Caregiving-Burnout-Boundaries'),
     note: 'For family caregivers',
     about: 'For the daughter who became a nurse overnight and the husband who has not slept properly in two years. What burnout does, what boundaries protect, and why neither is a failure of love.',
   },
@@ -379,6 +585,7 @@ export const PRODUCTS = [
     cats: ['Companions'],
     buyable: false,
     status: 'Planned',
+    assets: productCoverAssets('A-Cup-of-Compassion-Church-Small-Group-Leaders-Kit'),
     note: 'Six sessions · slides',
     about: 'Everything a ministry leader needs to run the series as a six-week study: session plans, discussion prompts, slides, and handouts.',
   },
@@ -391,6 +598,7 @@ export const PRODUCTS = [
     cats: ['Companions'],
     buyable: false,
     status: 'Planned',
+    assets: productCoverAssets('A-Cup-of-Compassion-Youth-School-Edition'),
     note: 'Classroom-ready',
     about: 'The series rewritten for younger readers, with classroom activities and a family take-home page for each unit.',
   },
@@ -403,12 +611,69 @@ export const PRODUCTS = [
     cats: ['Companions'],
     buyable: false,
     status: 'Planned',
+    assets: productCoverAssets('A-Cup-of-Compassion-Caregiver-Team-Training-Deck'),
     note: 'For agencies & facilities',
     about: 'A staff training deck for home-care agencies and residential facilities — compassion as a measurable clinical practice, not a personality trait.',
   },
 ];
 
 export const productById = (id) => PRODUCTS.find((p) => p.id === id);
+
+/**
+ * Every product ID a purchase of `id` entitles the reader to.
+ *
+ * A set is sold as one line on the receipt, so the library only ever records
+ * the set. Without this expansion someone who paid $39 for the six-book set
+ * was still shown "Buy now" on all six books, and every book page told them
+ * the files were available after purchase — which they already were.
+ *
+ * `includes` lists book IDs and `includesProducts` lists product IDs; the two
+ * are resolved separately because a book's own product is found by its `book`
+ * field rather than by a matching ID.
+ */
+export function entitledProductIds(id) {
+  const product = productById(id);
+  if (!product) return [];
+
+  const fromBooks = (product.includes || [])
+    .map((bookId) => PRODUCTS.find((p) => p.book === bookId))
+    .filter(Boolean)
+    .map((p) => p.id);
+
+  return [...new Set([id, ...fromBooks, ...(product.includesProducts || [])])];
+}
+
+/** Every buyable book, in series order — the six individual editions. */
+export const BOOK_PRODUCTS = BOOKS
+  .map((book) => PRODUCTS.find((p) => p.book === book.id))
+  .filter(Boolean);
+
+/**
+ * The publications a product delivers, each with its downloads and cover art.
+ * One title for a single book or workbook; every included title for a set.
+ * Drives both the download panel and the cover previews.
+ */
+export function titlesForProduct(product) {
+  const titles = [];
+  const add = (title, assets) => {
+    const key = assets?.pdf || assets?.cover;
+    if (assets && key && !titles.some((t) => (t.assets.pdf || t.assets.cover) === key)) {
+      titles.push({ title, assets });
+    }
+  };
+
+  if (product.book) {
+    const book = bookById(product.book);
+    if (book) add(book.title, book.assets);
+  }
+  add(product.title, product.assets);
+  (product.includes || []).map(bookById).filter(Boolean)
+    .forEach((book) => add(book.title, book.assets));
+  (product.includesProducts || []).map(productById).filter(Boolean)
+    .forEach((included) => add(included.title, included.assets));
+
+  return titles;
+}
 
 /* ==========================================================================
    Free reading (drawn from the content spines, Bible §8)
@@ -661,6 +926,109 @@ export const INVENTORY = [
 ];
 
 /* ==========================================================================
+   The network
+   ========================================================================== */
+
+/**
+ * Pamella's LegalShield associate link, carried exactly as she supplied it.
+ * The tracking parameters on the end are what credit the referral to her, so
+ * the address is never tidied up or shortened — it is copied verbatim or not
+ * used at all. It hangs off her Network entry rather than PAMELLA_SOCIAL_LINKS,
+ * which is the Instagram and Facebook she uses personally.
+ */
+export const LEGALSHIELD_LINK = {
+  id: 'legalshield',
+  label: 'LegalShield',
+  handle: 'pamelafostergrear',
+  url: 'https://pamelafostergrear.prospectbylegalshield.com/presentation/video.basic-preferred-premium-idshield-product-overview?utm_campaign=legalshield&utm_medium=sms&utm_source=ios&utm_content=video_5515&utm_term=basic-preferred-premium-idshield-product-overview&utm_distributor=131552002&utm_contact=6206003&third_party_username=pamelafostergrear',
+};
+
+/**
+ * The people around the series, each with one way to reach them — the email
+ * or the website they gave, and nothing they did not.
+ *
+ * `headshot` is the person's own photo, filed under assets/network/ as
+ * `<id>.jpg` at 512 x 512 (see the README there). Where one is still null the
+ * card renders a lettered placeholder tile of exactly the same size, so the
+ * grid keeps its shape whether a photo has arrived or not.
+ */
+export const NETWORK = [
+  {
+    id: 'pamella-grear',
+    name: 'Pamella Grear',
+    title: 'Compassion Legacy Planner',
+    org: BRAND.name,
+    email: 'acupofcompassion@gmail.com',
+    website: null,
+    headshot: '/assets/network/pamella-grear.jpg',
+    socials: [...PAMELLA_SOCIAL_LINKS, SERIES_YOUTUBE, LEGALSHIELD_LINK],
+    note: 'Author of the series and the person behind the Legacy Inventory.',
+  },
+  {
+    id: 'j-douglas-bailey',
+    name: 'J. Douglas Bailey',
+    title: 'Identity Protection',
+    org: null,
+    email: 'JLJJ7@yahoo.com',
+    website: null,
+    headshot: '/assets/network/j-douglas-bailey.jpg',
+    socials: [],
+    note: 'Identity protection — safeguarding the records a family plan depends on.',
+  },
+  {
+    id: 'james-mann',
+    name: 'James Mann',
+    title: 'Licensed Insurance Agent',
+    org: 'Mann Insurance Group',
+    email: null,
+    website: 'http://www.manninsurancegroup.com',
+    headshot: '/assets/network/james-mann.jpg',
+    socials: [],
+    note: 'Licensed insurance agent — policies, beneficiaries, and final expense cover.',
+  },
+  {
+    id: 'anthony-t-scott',
+    name: 'Anthony T. Scott',
+    title: 'Founder & CEO',
+    org: 'My Last Farewell',
+    email: 'info@mylastfarewell.com',
+    website: 'https://www.mylastfarewell.com',
+    headshot: '/assets/network/anthony-t-scott.jpg',
+    socials: [
+      { id: 'linkedin', label: 'LinkedIn', handle: 'anthony-t-scott-mlf', url: 'https://www.linkedin.com/in/anthony-t-scott-mlf/' },
+    ],
+    note: 'Legacy Videos and Digital Wills — a person’s stories, and their written will read aloud, recorded on camera and kept encrypted.',
+  },
+  {
+    id: 'john-ross-moyler',
+    name: 'John-Ross Moyler',
+    title: 'AI & Business Consultant',
+    org: 'Collective AI',
+    email: null,
+    website: 'https://collectiveai.info',
+    headshot: '/assets/network/john-ross-moyler.jpg',
+    socials: [
+      { id: 'linkedin', label: 'LinkedIn', handle: 'jr-moyler', url: 'https://www.linkedin.com/in/jr-moyler' },
+    ],
+    note: 'AI and business consulting — the systems side of building something that lasts.',
+  },
+];
+
+export const networkById = (id) => NETWORK.find((person) => person.id === id);
+
+/**
+ * The About page portrait is Pamella's own Network headshot rather than a
+ * second copy of the same photograph, so replacing that one file updates both
+ * screens. Null if the headshot is ever removed — the About header simply
+ * renders without a portrait, exactly as it did before there was one.
+ */
+export const AUTHOR_PORTRAIT = networkById('pamella-grear')?.headshot ?? null;
+
+/** Nobody on this page prepares legal documents either (Bible §7). */
+export const NETWORK_NOTE =
+  'These are independent professionals, listed so you can reach them directly. A Cup of Compassion does not employ them, take a commission on their work, or prepare legal documents itself — and listing someone here is an introduction, not an endorsement of any product they sell.';
+
+/* ==========================================================================
    Library status
    ========================================================================== */
 
@@ -669,12 +1037,12 @@ export const STATUS_GROUPS = [
     id: 'library',
     title: 'Complete digital library',
     severity: 'fixed-in-text',
-    intro: 'Every A Cup of Compassion book is now included in the app in both PDF and EPUB editions, alongside the two companion workbooks and The Compassion Legacy Journal.',
+    intro: 'Every A Cup of Compassion book is now included in the app in both PDF and EPUB editions, alongside the two companion workbooks.',
     items: [
-      'Six individual books, each with a PDF and an EPUB edition.',
+      'Six individual books, each with a PDF and an EPUB edition, each sold on its own as well as inside the sets.',
       'The Companion Workbook in a 28-page printable PDF and a reflowable EPUB edition.',
       'The Legacy Inventory Workbook in a 10-page printable PDF and a reflowable EPUB edition.',
-      'The Compassion Legacy Journal in a 13-page illustrated PDF edition.',
+      'Production cover art for all eight titles at 1600 × 2560, extracted from the EPUB masters and served with a 640px thumbnail.',
       'All download files have a published checksum in the library catalog so damaged or incomplete copies can be detected immediately.',
     ],
   },
@@ -686,8 +1054,281 @@ export const STATUS_GROUPS = [
     items: [
       'Keep the education-only legal framing and disclaimer wherever legacy-planning material is promoted.',
       'Retain the traditional-use wellness framing in Book 1 and avoid presenting it as medical advice.',
-      'Keep the confirmed Instagram profile link current anywhere the author byline appears.',
-      'The Church & Small-Group Licence stays off sale until the licence document, copy counting, and invoicing exist. Nothing is charged for it in the meantime.',
+      'The A Cup of Compassion Instagram and YouTube links are published in the app, and Pamella’s own Instagram and Facebook are on her Network card. Confirm any further platform before adding it.',
+      'Everyone on the Network page is listed with the contact detail and the headshot they supplied. Re-confirm before changing or adding an entry.',
     ],
   },
 ];
+
+/* ==========================================================================
+   The Compassion Player
+   --------------------------------------------------------------------------
+   Original music written and recorded for the series. The files are served
+   from the app's own origin, so the deployed Content-Security-Policy needs no
+   media exception (`media-src` inherits `default-src 'self'`).
+
+   `seconds` is read from each file's MPEG frame headers and is a starting
+   estimate only — the player replaces it with the browser's own duration as
+   soon as the track loads, so a re-encoded file can never show a stale time.
+
+   Two pairs share an ID3 title because they are alternate takes of the same
+   song. They are labelled Take I and Take II rather than silently merged.
+   ========================================================================== */
+
+export const TRACKS = [
+  {
+    id: 'building-generational-wealth',
+    title: 'Building Generational Wealth',
+    src: '/assets/audio/building-generational-wealth.mp3',
+    seconds: 266,
+  },
+  {
+    id: 'generational-magic',
+    title: 'Generational Magic',
+    src: '/assets/audio/generational-magic.mp3',
+    seconds: 77,
+  },
+  {
+    id: 'generational-magic-too',
+    title: 'Generational Magic Too',
+    take: 'Take I',
+    src: '/assets/audio/generational-magic-too.mp3',
+    seconds: 272,
+  },
+  {
+    id: 'generational-magic-too-ii',
+    title: 'Generational Magic Too',
+    take: 'Take II',
+    src: '/assets/audio/generational-magic-too-ii.mp3',
+    seconds: 269,
+  },
+  {
+    id: 'my-real-god',
+    title: 'My Real God',
+    take: 'Take I',
+    src: '/assets/audio/my-real-god.mp3',
+    seconds: 358,
+  },
+  {
+    id: 'my-real-god-ii',
+    title: 'My Real God',
+    take: 'Take II',
+    src: '/assets/audio/my-real-god-ii.mp3',
+    seconds: 363,
+  },
+  {
+    id: 'compassion-kids',
+    title: 'Compassion Kids With a Future Champ Mind',
+    src: '/assets/audio/compassion-kids.mp3',
+    seconds: 55,
+  },
+];
+
+export const PLAYER = {
+  title: 'The Compassion Player',
+  subtitle: 'Original music from the series',
+  artist: BRAND.series,
+  /* Shown when the browser refuses to start audio without a gesture. */
+  blockedHint: 'Tap play to start the music.',
+};
+
+export const trackById = (id) => TRACKS.find((t) => t.id === id);
+
+/* ==========================================================================
+   Margaret — the in-app guide
+   --------------------------------------------------------------------------
+   Margaret answers questions about how to move around the app. Two things
+   matter about how she is wired:
+
+   1. She talks to `/api/margaret` on this origin, never to a model provider
+      directly. The provider key stays on the server, and `connect-src 'self'`
+      in vercel.json needs no widening.
+
+   2. Until that endpoint is configured she answers from MARGARET_TOPICS
+      below. This is not a language model — it is keyword matching over the
+      app's own navigation — so it must only ever describe the app.
+
+   LEGAL_POSITIONING binds Margaret exactly as it binds every screen: she
+   explains the app, she never advises.
+   ========================================================================== */
+
+export const MARGARET = {
+  name: 'Margaret',
+  role: 'Your guide to the Hub',
+  avatar: '/assets/library/brand/margaret.jpg',
+  apiUrl: '/api/margaret',
+  greeting:
+    'Hello, I am Margaret. I can help you find your way around The Compassion Hub — the books, the free reading, the Legacy Inventory, your library, or the shop. What are you looking for?',
+  /*
+   * Shown once per conversation, under the greeting.
+   *
+   * What you type here leaves the device: the question and the recent
+   * transcript are posted to this site, and on to a helper service when one is
+   * configured. That is the one place in the app where anything you type is
+   * sent anywhere, so it is stated up front rather than buried — and it is why
+   * the privacy answer below no longer says the message wall is the only thing
+   * that leaves your device.
+   */
+  disclosure:
+    'Margaret helps you navigate this app. What you type is sent to be answered, so please leave out account numbers and personal details. She does not give legal, financial, or medical advice.',
+};
+
+/**
+ * Margaret's own story — shown when her picture is tapped inside the chat
+ * panel. Plain paragraphs, escaped like every other string in this file; the
+ * one sentence named in `MARGARET_BIO_HIGHLIGHT` is rendered in bold by
+ * splitting the paragraph around it at render time, so no markup lives here.
+ */
+export const MARGARET_BIO = {
+  heading: 'About Margaret',
+  paragraphs: [
+    'She was a teacher: She started her education and a 26-year career with the Catholic Diocese of Ohio, Martin Deporres in the area of childhood development. Even though the hourly wages were not comfortable for taking care of her family, she settled in to take advantage of special offers, such as meals, holiday gifts and clothing for her children. She was able to teach her own children along with the other students. She felt the benefits outweighed any wage she could have received. She would tell stories of parents not picking the children up because they knew she would take them home and love on them . This gave her the tremendous joy. She taught God’s word and lived in God’s word. “She believed with God all things are possible” and she walked the talk. We were one of the single parent families in our community without food stamps and a landlord glory to God!',
+    'She was an entrepreneur and a Phenomenal Woman: She explored the world of Real Estate and property development. She began to accumulate properties to fix up, rent, sell. She blessed many of her children with starter properties which included first family homes and multi units. Over 15 unites in 1970 est. 200K-250K value where today’s value est in a trust to be worth $2.2–$3 million. She believed in the “Parable of the Talents”. She had the soul abilities to operate single-handedly with her sword, the word of God. It’s the fire in her eyes and the flash of her teeth, the swing in her waist and the joy in her feet, a Phenomenal Woman. Now you understand Just why her head’s not bowed. She didn’t shout or jump about Or have to talk real loud. When you see her passing, It ought to make you proud. She would say, It’s in the click of my heels, The bend of my hair, the palm of my hands, The need for my care. ’Cause, I’m a woman Phenomenally yes that’s me, Margaret!',
+    'She was a believer: “All things are possible when you believe”. She trusted the Lord that her family would be blessed, and all that she has given and been there to give that many will reap as they sow. Due to her sowing, her grandchildren are blessed and as far as she knows no one is on food stamps and many are blessed with their own property and land. To God be the glory! Blessings!',
+    'She was love and Loved: In a serious kind of way, she loved but did not play when it came to God’s business or hers. Over the 95 plus years she lovely gave of herself, making many stronger and did not apologize and never compromised. Hard work, giving and loving the lord was her life long longevity. She also liked to walk for miles, singing and praying. She exercised with conscience eating up into her nineties. Her last days were with family and friends full of love. She gave kisses, and hugs around the neck to all who set at her bedside. She sang and smiled and loved out loud. Her last works of art are a collection of her children. “The Bushel and a Peck” collection. In closing out the way Margaret would have it...“I love you, with a bushel and a peck and a hug around your neck”',
+  ],
+};
+
+/** The one sentence in `MARGARET_BIO` that renders in bold. */
+export const MARGARET_BIO_HIGHLIGHT =
+  'Over 15 unites in 1970 est. 200K-250K value where today’s value est in a trust to be worth $2.2–$3 million.';
+
+/** Tapped straight into the composer — the fastest path to a useful answer. */
+export const MARGARET_SUGGESTIONS = [
+  'Where can I browse properties?',
+  'What is Future Champs?',
+  'What can I read for free?',
+  'How do I use the Legacy Inventory?',
+  'Where are my downloads?',
+  'What is this app?',
+];
+
+/**
+ * Margaret's offline knowledge. Each topic carries the words that should
+ * summon it, the answer, and the screens worth opening afterwards.
+ * `weight` breaks ties when a question matches more than one topic.
+ */
+export const MARGARET_TOPICS = [
+  {
+    id: 'compassion-estates',
+    keywords: ['compassion estates', 'browse properties', 'view properties', 'book properties', 'vacation', 'rental', 'rentals', 'book a stay', 'book a property', 'booking', 'lodging', 'accommodation', 'accommodations'],
+    answer: 'Compassion Estates is a separate website where you can view and book from a curated list of properties provided by Pamella Grear. Open Compassion Estates from Home or the desktop sidebar, or visit https://compassion-estates.vercel.app/. Check the site for current property details, availability, prices, and booking terms.',
+    links: ['home'],
+    weight: 4,
+  },
+  {
+    id: 'future-champs',
+    keywords: ['future champs', 'future champ', 'compassion kids', 'the champs', 'meet the champs', 'children s books', 'childrens books', 'kids books', 'books for kids', 'books for children', 'coloring book', 'colouring book', 'in training for life', 'teachers and families'],
+    answer: 'Future Champs: The Compassion Kids is a children’s character series from Pamella Grear and The Compassion Hub, based in Bexley, Ohio — “In Training for Life.” It builds character, compassion, and kindness, and helps every child grow confidence for life, with books, a Meet the Champs page, and a Teachers & Families section. You can start with the free Meet the Future Champs guide and intro coloring book. Open Future Champs from Home or the desktop sidebar, or visit https://future-champs-website.vercel.app/.',
+    links: ['home'],
+    weight: 4,
+  },
+  {
+    id: 'overview',
+    keywords: ['what is this', 'about the app', 'compassion hub', 'help', 'hello', 'hi', 'start', 'what can you do', 'who are you'],
+    answer:
+      'The Compassion Hub is the home for Pamella Grear’s A Cup of Compassion series. You can read six free lessons, browse and buy the books, work through the Legacy Inventory, keep everything in My Library, and leave a public message of compassion. Everything is reachable from the navigation — the sidebar on a computer, the bar along the bottom on a phone.',
+    links: ['home', 'series', 'read'],
+  },
+  {
+    id: 'read',
+    keywords: ['read', 'reading', 'free', 'lesson', 'lessons', 'sample', 'preview', 'chapter'],
+    answer:
+      'Open Read to find six complete lessons, free and in full text — nothing is locked and no account is needed. Tap a lesson to read it, then mark it as read to keep track. Your progress is stored on this device only.',
+    links: ['read', 'home'],
+    weight: 2,
+  },
+  {
+    id: 'series',
+    keywords: ['book', 'books', 'series', 'title', 'titles', 'author', 'pamella', 'volume'],
+    answer:
+      'The Series page lists all six books in A Cup of Compassion in publication order. Open any one for its description, what it covers, and its download editions. About Pamella tells you more about the author.',
+    links: ['series', 'about'],
+  },
+  {
+    id: 'legacy',
+    keywords: ['legacy', 'inventory', 'worksheet', 'gather', 'estate', 'documents', 'print', 'family'],
+    answer:
+      'The Legacy Inventory is a printable worksheet. It lists what to gather and who to talk to, section by section, and you can mark each section as gathered. It deliberately has nothing to type into — the app never stores your account, policy, or property details. Use the print button and fill in the paper copy.',
+    links: ['legacy', 'disclaimer'],
+    weight: 2,
+  },
+  {
+    id: 'shop',
+    keywords: ['buy', 'shop', 'purchase', 'price', 'cost', 'cart', 'checkout', 'order', 'pay', 'store'],
+    answer:
+      'The Shop holds the individual books, the collections, and the companions. Add what you want to the cart, then Checkout opens a secure Stripe page. Payment is handled entirely by Stripe — this app never sees your card.',
+    links: ['shop', 'cart'],
+    /* "How much do the books cost?" is a shop question, not a series one. */
+    weight: 2,
+  },
+  {
+    id: 'library',
+    keywords: ['download', 'downloads', 'library', 'my library', 'epub', 'pdf', 'format', 'my books', 'access', 'unlock', 'bought', 'save', 'saved', 'later', 'save for later'],
+    answer:
+      'My Library, under Tools, holds everything you have bought or saved, with both file formats a click away. Purchases unlock there as soon as Stripe confirms your payment, and anything you tap “Save for later” on waits there too. The free downloads are listed for everyone.',
+    links: ['library', 'tools', 'shop'],
+    weight: 2,
+  },
+  {
+    id: 'network',
+    keywords: ['network', 'professional', 'professionals', 'planner', 'advisor', 'referral', 'who does pamella work with', 'partners'],
+    answer:
+      'The Network page, under Tools, lists the independent professionals Pamella works alongside and how to reach each of them directly. They are introductions, not endorsements — A Cup of Compassion does not employ them or take a commission on their work.',
+    links: ['network', 'tools'],
+    weight: 2,
+  },
+  {
+    id: 'messages',
+    keywords: ['message', 'messages', 'wall', 'share', 'post', 'note', 'community', 'submit'],
+    answer:
+      'Messages of Compassion is a public wall. You can read the approved notes, and the form at the bottom lets you add your own. Every message is reviewed before it appears, so yours will not show up immediately.',
+    links: ['messages'],
+  },
+  {
+    id: 'music',
+    keywords: ['music', 'song', 'songs', 'player', 'audio', 'sound', 'playing', 'mute', 'volume', 'track'],
+    answer:
+      'That is The Compassion Player — original music from the series. The music note button at the bottom of the screen opens it, where you can play, pause, skip, change the volume, or pick a track from the list. It remembers your choice the next time you visit.',
+  },
+  {
+    id: 'legal',
+    keywords: ['legal', 'will', 'trust', 'lawyer', 'attorney', 'advice', 'disclaimer', 'tax', 'medical'],
+    answer:
+      `${LEGAL_POSITIONING} Nothing here is legal, financial, or medical advice, and I cannot give any either — please take your questions to a licensed professional in your state. The Disclaimers page sets this out in full, and the Network page lists professionals you can contact directly.`,
+    links: ['disclaimer', 'network'],
+    weight: 3,
+  },
+  {
+    id: 'privacy',
+    keywords: ['privacy', 'account', 'sign in', 'login', 'data', 'stored', 'track', 'cookie', 'analytics'],
+    answer:
+      'There is no account and no sign-in. Your reading progress, your inventory progress, your library, and your cart are kept in this browser only. Two things do leave your device, and both because you asked for them: a message you submit to the public wall, and whatever you type to me — your question and our recent conversation are sent to be answered. Please keep account numbers and personal details out of both.',
+    links: ['legacy', 'disclaimer'],
+  },
+  {
+    id: 'contact',
+    keywords: ['contact', 'email', 'instagram', 'reach', 'support', 'question for pamella', 'speak'],
+    answer:
+      'You can find Pamella’s email and social links on the Network page and in the footer of every page. About Pamella has more on her work and how to get in touch.',
+    links: ['network', 'about'],
+    /* "How do I contact Pamella?" is about reaching her, not about her books. */
+    weight: 2,
+  },
+];
+
+/** Where Margaret can offer to take you. */
+export const MARGARET_LINK_LABELS = {
+  home: 'Home',
+  series: 'The Series',
+  read: 'Read free lessons',
+  legacy: 'The Legacy Inventory',
+  shop: 'Shop',
+  cart: 'Your cart',
+  library: 'My Library',
+  tools: 'Tools',
+  network: 'Network',
+  messages: 'Messages of Compassion',
+  about: 'About Pamella',
+  disclaimer: 'Disclaimers',
+};

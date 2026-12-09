@@ -4,11 +4,15 @@
  * Server-authoritative Stripe catalogue. The browser submits product IDs only;
  * names and prices are resolved here so a customer cannot alter the charge.
  *
+ * Underscore-prefixed so Vercel treats it as a shared module rather than
+ * deploying it as an `/api/stripe-catalog` endpoint that answers every request
+ * with a crash — its export is a catalogue, not a handler.
+ *
  * A product belongs here only once it can actually be delivered. The Church &
  * Small-Group Licence ('church-license') is deliberately absent: it has no
  * downloadable editions and no fulfilment process, so a $149 charge would buy
- * nothing. It stays out of this file until fulfilment exists — being unlisted
- * here is what makes it unchargeable, whatever the browser sends.
+ * nothing. Being unlisted here is what makes it unchargeable, whatever the
+ * browser sends.
  */
 const STRIPE_CATALOG = Object.freeze({
   benefit: { name: 'The Benefit of Having Compassion', kind: 'eBook', unitAmount: 799 },
