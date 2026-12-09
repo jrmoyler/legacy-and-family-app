@@ -344,8 +344,23 @@ function compassionNotes(notes) {
         <span><strong>${esc(item.display_name)}</strong>${item.community ? ` <span class="community">${esc(item.community)}</span>` : ''}</span>
         ${item.created_at ? `<time datetime="${esc(item.created_at)}">${esc(readableMessageDate(item.created_at))}</time>` : ''}
       </footer>
+      ${noteReply(item)}
       <button class="note-pass" type="button" data-pass-it-on="note" data-note-id="${esc(item.id)}" aria-label="Pass on this message from ${esc(item.display_name)} as a card">Pass it on</button>
     </article>`).join('');
+}
+
+/** Pamella's public answer, shown under the note it replies to. */
+function noteReply(item) {
+  if (!item.reply) return '';
+  return `
+      <div class="note-reply">
+        <p class="note-reply-by">
+          <span class="note-reply-mark" aria-hidden="true">P</span>
+          <span><strong>${esc(BRAND.author)}</strong> replied</span>
+          ${item.replied_at ? `<time datetime="${esc(item.replied_at)}">${esc(readableMessageDate(item.replied_at))}</time>` : ''}
+        </p>
+        <p class="note-reply-text">${esc(item.reply)}</p>
+      </div>`;
 }
 
 /** Whitespace-insensitive, the way the server normalises a submission. */
@@ -1508,6 +1523,7 @@ const DISCLAIMERS = [
     title: 'Public messages of compassion',
     body: [
       'The name, community, and message you submit on the Messages page are sent to our message service for review. Approved messages are public, so do not include phone numbers, email addresses, account details, or anything you want kept private.',
+      'Pamella may reply to an approved message; her reply appears publicly beneath it.',
       'To discourage spam, the service keeps a non-reversible fingerprint that changes daily for the submitting network address. It never publishes that fingerprint, and the public message feed includes only approved display names, communities, messages, and dates.',
     ],
   },

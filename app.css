@@ -2789,6 +2789,41 @@ p a, .about-copy a { text-decoration: underline; }
 }
 .message-wall-error .btn { margin: 14px auto 0; }
 
+/* Pamella's reply under a public note */
+.note-reply {
+  margin-top: 14px;
+  margin-left: 22px;
+  padding: 12px 15px 13px;
+  border-left: 3px solid var(--gold);
+  border-radius: 0 10px 10px 0;
+  background: rgba(74, 42, 99, .05);
+}
+.note-reply-by { display: flex; align-items: center; gap: 9px; font-size: 12.5px; color: var(--muted); }
+.note-reply-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--plum-800);
+  color: var(--gold-soft);
+  font: 600 14px/1 var(--serif);
+}
+.note-reply-by strong { color: var(--plum-800); font-size: 13.5px; }
+.note-reply-by time { margin-left: auto; white-space: nowrap; }
+.note-reply-text {
+  margin-top: 8px;
+  font-family: var(--serif);
+  color: var(--ink);
+  font-size: 16.5px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) { .note-reply { margin-left: 0; } }
+
 /* The visitor's own notes, and the saved-draft hint */
 .message-draft-note { margin-top: 10px; font-size: 13px; color: var(--muted-2); }
 .my-messages { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--rule); }
