@@ -2,10 +2,15 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const TABLE_URL = `${SUPABASE_URL}/rest/v1/compassion_messages`;
 const SUBMIT_URL = `${SUPABASE_URL}/rest/v1/rpc/submit_compassion_message`;
+// Pamella's moderation passcode. Set it with
+//   supabase secrets set COMPASSION_ADMIN_PASSCODE='a long passphrase'
+// Admin access stays switched off until a passcode of 12+ characters exists.
+const ADMIN_PASSCODE = Deno.env.get('COMPASSION_ADMIN_PASSCODE') ?? '';
+const ADMIN_READY = ADMIN_PASSCODE.length >= 12;
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-admin-passcode',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Cache-Control': 'no-store',
   'Content-Type': 'application/json; charset=utf-8',
@@ -40,6 +45,102 @@ const isTimeout = (error: unknown) =>
 const serviceFetch = (input: string, init: RequestInit = {}) =>
   fetch(input, { ...init, signal: AbortSignal.timeout(8000) });
 
+/* --------------------------------------------------------------------------
+   Admin (Pamella's moderation page at #/admin)
+   -------------------------------------------------------------------------- */
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Compare SHA-256 digests so the check takes the same time for any guess. */
+const passcodeMatches = async (candidate: string) => {
+  const [a, b] = await Promise.all([digest(`admin:${candidate}`), digest(`admin:${ADMIN_PASSCODE}`)]);
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+};
+
+/** Returns an error response, or null when the request carries the passcode. */
+const requireAdmin = async (request: Request) => {
+  if (!ADMIN_READY) return response({ error: 'Admin access has not been set up yet.' }, 503);
+  const candidate = request.headers.get('x-admin-passcode') ?? '';
+  if (candidate && await passcodeMatches(candidate)) return null;
+  // Slow down guessing.
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  return response({ error: 'That passcode is not right.' }, 401);
+};
+
+/** Replies keep paragraph breaks but lose other control characters. */
+const normalizedReply = (value: unknown) =>
+  (typeof value === 'string' ? value : '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, 1000);
+
+const ADMIN_FIELDS = 'id,display_name,community,message,approved,created_at,reviewed_at,reply,replied_at';
+
+async function adminList() {
+  const query = new URLSearchParams({
+    select: ADMIN_FIELDS,
+    order: 'approved.asc,created_at.desc',
+    limit: '200',
+  });
+  const result = await serviceFetch(`${TABLE_URL}?${query}`, { headers: serviceHeaders });
+  if (!result.ok) return response({ error: 'Messages could not be loaded.' }, 502);
+  return response({ messages: await result.json() });
+}
+
+async function adminAction(body: Record<string, unknown>) {
+  const id = typeof body.id === 'string' ? body.id : '';
+  if (!UUID_PATTERN.test(id)) return response({ error: 'That message could not be found.' }, 400);
+  const target = `${TABLE_URL}?id=eq.${id}&select=${ADMIN_FIELDS}`;
+  const now = new Date().toISOString();
+
+  let patch: Record<string, unknown>;
+  switch (body.action) {
+    case 'approve':
+      patch = { approved: true, reviewed_at: now };
+      break;
+    case 'hide':
+      patch = { approved: false, reviewed_at: now };
+      break;
+    case 'reply': {
+      const reply = normalizedReply(body.reply);
+      if (reply.length < 2) return response({ error: 'Please write a reply first.' }, 400);
+      patch = { reply, replied_at: now };
+      break;
+    }
+    case 'remove-reply':
+      patch = { reply: null, replied_at: null };
+      break;
+    case 'delete': {
+      const removed = await serviceFetch(target, {
+        method: 'DELETE',
+        headers: { ...serviceHeaders, Prefer: 'return=representation' },
+      });
+      if (!removed.ok) return response({ error: 'That message could not be deleted.' }, 502);
+      const rows = await removed.json();
+      if (!rows.length) return response({ error: 'That message could not be found.' }, 404);
+      return response({ ok: true, deleted: id });
+    }
+    default:
+      return response({ error: 'Unknown action.' }, 400);
+  }
+
+  const updated = await serviceFetch(target, {
+    method: 'PATCH',
+    headers: { ...serviceHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify(patch),
+  });
+  if (!updated.ok) return response({ error: 'That change could not be saved.' }, 502);
+  const rows = await updated.json();
+  if (!rows.length) return response({ error: 'That message could not be found.' }, 404);
+  return response({ ok: true, message: rows[0] });
+}
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders });
@@ -48,9 +149,32 @@ Deno.serve(async (request) => {
     return response({ error: 'Message service is unavailable.' }, 503);
   }
 
+  const isAdmin = new URL(request.url).searchParams.get('view') === 'admin';
+  if (isAdmin) {
+    const denied = await requireAdmin(request);
+    if (denied) return denied;
+    if (request.method !== 'GET' && request.method !== 'POST') {
+      return response({ error: 'Method not allowed.' }, 405);
+    }
+    try {
+      if (request.method === 'GET') return await adminList();
+      let body: Record<string, unknown>;
+      try {
+        body = await request.json();
+      } catch {
+        return response({ error: 'That request was incomplete.' }, 400);
+      }
+      return await adminAction(body ?? {});
+    } catch (error) {
+      return isTimeout(error)
+        ? response({ error: 'The message service took too long. Please try again.' }, 504)
+        : response({ error: 'The message service is unavailable.' }, 502);
+    }
+  }
+
   if (request.method === 'GET') {
     const query = new URLSearchParams({
-      select: 'id,display_name,community,message,created_at',
+      select: 'id,display_name,community,message,created_at,reply,replied_at',
       approved: 'eq.true',
       order: 'created_at.desc',
       limit: '50',

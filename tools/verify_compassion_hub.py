@@ -30,6 +30,7 @@ APP_PATHS = [
     ROOT / "supabase" / "config.toml",
     ROOT / "supabase" / "functions" / "compassion-messages" / "index.ts",
     ROOT / "supabase" / "migrations" / "20260818022152_create_compassion_messages.sql",
+    ROOT / "supabase" / "migrations" / "20261209120000_add_compassion_message_replies.sql",
 ]
 
 
@@ -121,8 +122,13 @@ def verify_sources() -> None:
     require("Nothing stored about you" not in screens, "Welcome privacy promise conflicts with public messages")
     require("No account or analytics" in screens, "Qualified welcome privacy text is missing")
     require("loadCompassionMessages" in app, "Message loading behavior is missing")
+    require("screens.admin" in screens, "Message admin page is missing")
+    require("noteReply(item)" in screens, "Public replies are not rendered under messages")
+    require("sessionStorage" in app and "localStorage.setItem(ADMIN_KEY" not in app, "Admin passcode must stay in session storage")
+    require("ADMIN_READY" in edge and "x-admin-passcode" in edge, "Admin access is not gated by the passcode")
+    require("reply,replied_at" in edge, "Public feed does not include replies")
     require("COMPASSION_API_URL" in app, "Message API wiring is missing")
-    require(app.count("signal: timeoutSignal(") == 4, "Browser network requests need timeouts")
+    require(app.count("signal: timeoutSignal(") == app.count("await fetch(") == 5, "Browser network requests need timeouts")
     require("rpc/submit_compassion_message" in edge, "Atomic submission RPC is not wired")
     require("countQuery" not in edge, "Non-atomic count-then-insert flow remains")
     require("serviceFetch" in edge and "AbortSignal.timeout" in edge, "Edge requests need timeouts")

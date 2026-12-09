@@ -6,7 +6,7 @@
  */
 
 import { $ } from './src/dom.js';
-import { screens, compassionMessageList } from './src/screens.js';
+import { screens, compassionMessageList, adminPanel } from './src/screens.js';
 import { sidebar, appbar, tabbar, overlays, hrefFor } from './src/components.js';
 import {
   BRAND, CATEGORIES, COMPASSION_API_URL, bookById, lessonById, productById,
@@ -84,6 +84,7 @@ function renderRoute() {
     loadCompassionMessages();
   }
   if (state.screen === 'checkout-success') verifyCheckoutSession();
+  if (state.screen === 'admin') openAdmin();
 }
 
 /** In-place update after a state change: keep scroll position and focus. */
@@ -114,6 +115,7 @@ const TITLES = {
   disclaimer: 'Disclaimers',
   status: 'Production status',
   messages: 'Messages of Compassion',
+  admin: 'Message admin',
 };
 
 let compassionLoadRequest = 0;
@@ -153,6 +155,145 @@ async function loadCompassionMessages() {
     const list = view.querySelector('[data-compassion-list]');
     if (list) list.innerHTML = compassionMessageList();
   }
+}
+
+/* ==========================================================================
+   Admin — Pamella's moderation page (#/admin)
+   The passcode is kept in sessionStorage, so it is forgotten when the tab
+   closes, and is only ever sent to the message Edge Function.
+   ========================================================================== */
+const ADMIN_KEY = 'compassion-admin-passcode';
+const ADMIN_URL = `${COMPASSION_API_URL}?view=admin`;
+
+const adminPasscode = () => {
+  try { return sessionStorage.getItem(ADMIN_KEY) || ''; } catch { return ''; }
+};
+const rememberPasscode = (value) => {
+  try {
+    if (value) sessionStorage.setItem(ADMIN_KEY, value);
+    else sessionStorage.removeItem(ADMIN_KEY);
+  } catch { /* storage unavailable — admin works until the page reloads */ }
+};
+let memoryPasscode = '';
+
+class AdminAuthError extends Error {}
+
+async function adminRequest(method, body) {
+  const passcode = adminPasscode() || memoryPasscode;
+  const response = await fetch(ADMIN_URL, {
+    method,
+    headers: {
+      Accept: 'application/json',
+      'x-admin-passcode': passcode,
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    cache: 'no-store',
+    signal: timeoutSignal(15000),
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (response.status === 401) throw new AdminAuthError(payload.error || 'That passcode is not right.');
+  if (!response.ok) throw new Error(payload.error || 'The message service is unavailable.');
+  return payload;
+}
+
+/** Repaint the admin panel without losing replies Pamella is still typing. */
+function paintAdmin() {
+  if (state.screen !== 'admin') return;
+  const panel = view.querySelector('[data-admin-panel]');
+  if (!panel) return;
+  const drafts = new Map(
+    [...panel.querySelectorAll('[data-admin-reply-form]')]
+      .map((form) => [form.dataset.id, form.elements.reply.value]),
+  );
+  panel.innerHTML = adminPanel();
+  panel.querySelectorAll('[data-admin-reply-form]').forEach((form) => {
+    if (drafts.has(form.dataset.id)) form.elements.reply.value = drafts.get(form.dataset.id);
+  });
+}
+
+function adminSignOut(message = '') {
+  rememberPasscode('');
+  memoryPasscode = '';
+  state.adminUnlocked = false;
+  state.adminMessages = [];
+  state.adminStatus = 'idle';
+  state.adminError = message;
+  paintAdmin();
+}
+
+async function loadAdminMessages() {
+  state.adminStatus = 'loading';
+  state.adminError = '';
+  paintAdmin();
+  try {
+    const payload = await adminRequest('GET');
+    state.adminUnlocked = true;
+    state.adminMessages = Array.isArray(payload.messages) ? payload.messages : [];
+    state.adminStatus = 'ready';
+  } catch (error) {
+    if (error instanceof AdminAuthError) {
+      adminSignOut(error.message);
+      return;
+    }
+    state.adminStatus = 'error';
+    state.adminError = error.name === 'AbortError'
+      ? 'The message service took too long. Please try again.'
+      : error.message;
+  }
+  paintAdmin();
+}
+
+function openAdmin() {
+  if (adminPasscode() || memoryPasscode) {
+    state.adminUnlocked = true;
+    loadAdminMessages();
+  }
+}
+
+const ADMIN_DONE = {
+  approve: 'Approved — it is on the wall now.',
+  hide: 'Taken off the public wall.',
+  reply: 'Reply saved.',
+  'remove-reply': 'Reply removed.',
+  delete: 'Message deleted.',
+};
+
+async function adminAct(action, id, extra = {}) {
+  if (state.adminBusy) return;
+  if (action === 'delete' && !window.confirm('Delete this message for good? This cannot be undone.')) return;
+  state.adminBusy = id;
+  state.adminError = '';
+  paintAdmin();
+  let saved = false;
+  try {
+    const payload = await adminRequest('POST', { action, id, ...extra });
+    if (action === 'delete') {
+      state.adminMessages = state.adminMessages.filter((m) => m.id !== id);
+    } else if (payload.message) {
+      state.adminMessages = state.adminMessages.map((m) => (m.id === id ? payload.message : m));
+    }
+    // The public wall reloads next time it is opened.
+    state.compassionMessagesStatus = 'idle';
+    saved = true;
+    toast(ADMIN_DONE[action]);
+  } catch (error) {
+    state.adminBusy = '';
+    if (error instanceof AdminAuthError) {
+      adminSignOut('Please sign in again.');
+      return;
+    }
+    state.adminError = error.name === 'AbortError'
+      ? 'The message service took too long. Please try again.'
+      : error.message;
+  }
+  state.adminBusy = '';
+  if (saved && (action === 'reply' || action === 'remove-reply')) {
+    // Show the saved text, not the stale draft.
+    const panel = view.querySelector('[data-admin-panel]');
+    if (panel) panel.innerHTML = adminPanel();
+  }
+  paintAdmin();
 }
 
 async function startStripeCheckout(button) {
@@ -285,6 +426,25 @@ document.addEventListener('click', (event) => {
     return;
   }
 
+  /* --- admin --- */
+  if ((el = hit('[data-admin-action]'))) {
+    adminAct(el.dataset.adminAction, el.dataset.id);
+    return;
+  }
+  if ((el = hit('[data-admin-filter]'))) {
+    state.adminFilter = el.dataset.adminFilter === 'approved' ? 'approved' : 'pending';
+    paintAdmin();
+    return;
+  }
+  if (hit('[data-admin-reload]')) {
+    loadAdminMessages();
+    return;
+  }
+  if (hit('[data-admin-signout]')) {
+    adminSignOut();
+    return;
+  }
+
   /* --- the Legacy Inventory --- */
   if ((el = hit('[data-section]'))) {
     toast(toggleSection(el.dataset.section) ? 'Marked as gathered' : 'Unmarked');
@@ -350,6 +510,29 @@ document.addEventListener('input', (event) => {
 document.addEventListener('change', (event) => {
   const form = event.target.closest('[data-compassion-form]');
   if (form) updateCompassionForm(form);
+});
+
+document.addEventListener('submit', (event) => {
+  const login = event.target.closest('[data-admin-login]');
+  if (login) {
+    event.preventDefault();
+    const passcode = String(new FormData(login).get('passcode') || '');
+    if (!passcode) return;
+    memoryPasscode = passcode;
+    rememberPasscode(passcode);
+    loadAdminMessages();
+    return;
+  }
+  const replyForm = event.target.closest('[data-admin-reply-form]');
+  if (replyForm) {
+    event.preventDefault();
+    const reply = replyForm.elements.reply.value.trim();
+    if (reply.length < 2) {
+      toast('Please write a reply first.');
+      return;
+    }
+    adminAct('reply', replyForm.dataset.id, { reply });
+  }
 });
 
 document.addEventListener('submit', async (event) => {

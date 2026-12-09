@@ -116,9 +116,32 @@ linked from the sidebar and from the series page.
 `#/messages` reads approved notes and accepts new submissions through the
 `compassion-messages` Supabase Edge Function in project
 `zfpjgedcjdhxvdbthikt`. New messages are rate-limited, validated, stripped of
-contact details, and stored as pending. They appear publicly only after an
-editor sets `approved = true` in Supabase. The browser never receives a secret
-or service-role key.
+contact details, and stored as pending. They appear publicly only after
+they are approved. The browser never receives a secret or service-role key.
+
+### Message admin (`/admin`)
+
+Pamella moderates the wall at `/admin` (redirects to `#/admin`; it is not in
+the navigation). After entering the admin passcode she can:
+
+- see every message **waiting for review** and everything **on the wall**;
+- **approve & publish**, or take a message back off the wall;
+- **reply** — her reply shows publicly under the message, and can be edited
+  or removed;
+- **delete** spam for good.
+
+The passcode is checked by the Edge Function, kept only in the tab's
+`sessionStorage`, and admin access stays off until it is configured:
+
+```bash
+supabase secrets set COMPASSION_ADMIN_PASSCODE='a long passphrase, 12+ characters' \
+  --project-ref zfpjgedcjdhxvdbthikt
+supabase db push            # adds the reply columns
+supabase functions deploy compassion-messages --project-ref zfpjgedcjdhxvdbthikt
+```
+
+Anyone with the passcode can moderate, so share it only with Pamella and
+change it (re-run `secrets set`) if it is ever exposed.
 
 ## Responsive behaviour
 

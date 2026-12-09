@@ -240,8 +240,121 @@ export function compassionMessageList() {
         <span><strong>${esc(item.display_name)}</strong>${item.community ? ` <span class="community">${esc(item.community)}</span>` : ''}</span>
         <time datetime="${esc(item.created_at)}">${esc(readableMessageDate(item.created_at))}</time>
       </footer>
+      ${noteReply(item)}
     </article>`).join('');
 }
+
+/** Pamella's public answer, shown under the message it replies to. */
+function noteReply(item) {
+  if (!item.reply) return '';
+  return `
+      <div class="note-reply">
+        <p class="note-reply-by">
+          <span class="note-reply-mark" aria-hidden="true">P</span>
+          <span><strong>${esc(BRAND.author)}</strong> replied</span>
+          ${item.replied_at ? `<time datetime="${esc(item.replied_at)}">${esc(readableMessageDate(item.replied_at))}</time>` : ''}
+        </p>
+        <p class="note-reply-text">${esc(item.reply)}</p>
+      </div>`;
+}
+
+/* ==========================================================================
+   Admin — Pamella's moderation page (#/admin, not linked in navigation)
+   ========================================================================== */
+const adminCount = (approved) => state.adminMessages.filter((m) => !!m.approved === approved).length;
+
+function adminCard(item) {
+  const busy = state.adminBusy === item.id;
+  const off = busy ? ' disabled' : '';
+  return `
+    <article class="admin-card${item.approved ? ' is-live' : ''}" data-admin-card="${esc(item.id)}">
+      <header class="admin-card-head">
+        <span><strong>${esc(item.display_name)}</strong>${item.community ? ` <span class="community">${esc(item.community)}</span>` : ''}</span>
+        <time datetime="${esc(item.created_at)}">${esc(readableMessageDate(item.created_at))}</time>
+      </header>
+      <blockquote>${esc(item.message)}</blockquote>
+      <p class="admin-card-status">${item.approved ? 'On the public wall' : 'Waiting for your review — not public yet'}</p>
+
+      <div class="admin-actions">
+        ${item.approved
+          ? `<button class="btn btn-ghost btn-auto" data-admin-action="hide" data-id="${esc(item.id)}"${off}>Take off the wall</button>`
+          : `<button class="btn btn-message btn-auto" data-admin-action="approve" data-id="${esc(item.id)}"${off}>Approve &amp; publish</button>`}
+        <button class="admin-delete" data-admin-action="delete" data-id="${esc(item.id)}"${off}>Delete</button>
+      </div>
+
+      <form class="admin-reply" data-admin-reply-form data-id="${esc(item.id)}">
+        <label>
+          <span>${item.reply ? 'Your reply (shown under the message)' : 'Reply to this message'}</span>
+          <textarea class="field" name="reply" maxlength="1000" rows="3" placeholder="Write a reply. It shows under the message on the wall.">${esc(item.reply || '')}</textarea>
+        </label>
+        ${item.approved ? '' : '<p class="admin-hint">Your reply will appear once this message is approved.</p>'}
+        <div class="admin-actions">
+          <button class="btn btn-dark btn-auto" type="submit"${off}>${item.reply ? 'Update reply' : 'Post reply'}</button>
+          ${item.reply ? `<button class="admin-delete" type="button" data-admin-action="remove-reply" data-id="${esc(item.id)}"${off}>Remove reply</button>` : ''}
+        </div>
+      </form>
+    </article>`;
+}
+
+export function adminPanel() {
+  if (!state.adminUnlocked) {
+    return `
+    <form class="admin-login" data-admin-login>
+      <h2>Sign in</h2>
+      <p>Enter the admin passcode to review and reply to messages.</p>
+      <label class="message-field">
+        <span>Passcode</span>
+        <input class="field" type="password" name="passcode" autocomplete="current-password" required>
+      </label>
+      ${state.adminError ? `<p class="admin-error" role="alert">${esc(state.adminError)}</p>` : ''}
+      <button class="btn btn-message" type="submit"${state.adminStatus === 'loading' ? ' disabled' : ''}>${state.adminStatus === 'loading' ? 'Checking…' : 'Open messages'}</button>
+    </form>`;
+  }
+  if (state.adminStatus === 'loading' && !state.adminMessages.length) {
+    return '<p class="message-wall-state">Loading messages…</p>';
+  }
+  if (state.adminStatus === 'error' && !state.adminMessages.length) {
+    return `
+    <div class="message-wall-state message-wall-error">
+      <p>${esc(state.adminError || 'Messages could not be loaded.')}</p>
+      <button class="btn btn-ghost btn-auto" data-admin-reload>Try again</button>
+    </div>`;
+  }
+  const showApproved = state.adminFilter === 'approved';
+  const list = state.adminMessages.filter((m) => !!m.approved === showApproved);
+  return `
+    <div class="admin-toolbar">
+      <div class="admin-tabs" role="tablist" aria-label="Message status">
+        <button role="tab" data-admin-filter="pending" aria-selected="${!showApproved}">Waiting for review <span>${adminCount(false)}</span></button>
+        <button role="tab" data-admin-filter="approved" aria-selected="${showApproved}">On the wall <span>${adminCount(true)}</span></button>
+      </div>
+      <div class="admin-toolbar-links">
+        <button class="message-refresh" data-admin-reload>Refresh</button>
+        <button class="message-refresh" data-admin-signout>Sign out</button>
+      </div>
+    </div>
+    ${state.adminError ? `<p class="admin-error" role="alert">${esc(state.adminError)}</p>` : ''}
+    <div class="admin-list">
+      ${list.length
+        ? list.map(adminCard).join('')
+        : `<p class="message-wall-state">${showApproved ? 'Nothing is on the wall yet.' : 'All caught up — no messages are waiting for review.'}</p>`}
+    </div>`;
+}
+
+screens.admin = () => `
+  <div class="shell messages-page admin-page">
+    <header class="message-page-head">
+      <span class="message-head-mark" aria-hidden="true">${shieldIcon('#B08D2E')}</span>
+      <div>
+        <h1>Message admin</h1>
+        <p>Approve new messages, reply to people, and keep the wall kind. <a href="${hrefFor('messages')}">View the public wall</a></p>
+      </div>
+    </header>
+    <div class="admin-panel" data-admin-panel>
+      ${adminPanel()}
+    </div>
+    <div class="screen-foot"></div>
+  </div>`;
 
 screens.messages = () => `
   <div class="shell messages-page">
@@ -1041,6 +1154,7 @@ const DISCLAIMERS = [
     title: 'Public messages of compassion',
     body: [
       'The name, community, and message you submit on the Messages page are sent to our message service for review. Approved messages are public, so do not include phone numbers, email addresses, account details, or anything you want kept private.',
+      'Pamella may reply to an approved message; her reply appears publicly beneath it.',
       'To discourage spam, the service keeps a non-reversible fingerprint that changes daily for the submitting network address. It never publishes that fingerprint, and the public message feed includes only approved display names, communities, messages, and dates.',
     ],
   },

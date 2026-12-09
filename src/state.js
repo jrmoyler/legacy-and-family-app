@@ -31,6 +31,13 @@ export const state = {
   activeProduct: 'first-three',
   compassionMessages: [],
   compassionMessagesStatus: 'idle',
+  /* #/admin — the passcode lives in sessionStorage only (see app.js) */
+  adminUnlocked: false,
+  adminStatus: 'idle', // idle | loading | ready | error
+  adminError: '',
+  adminMessages: [],
+  adminFilter: 'pending', // pending | approved
+  adminBusy: '',
   checkoutStatus: 'idle',
   checkoutSessionId: '',
   checkoutProducts: [],
