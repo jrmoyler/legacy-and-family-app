@@ -69,15 +69,20 @@ Deno.serve(async (request) => {
   }
 
   if (request.method === 'GET') {
-    const query = new URLSearchParams({
-      select: 'id,display_name,community,message,created_at',
+    const query = (select: string) => new URLSearchParams({
+      select,
       approved: 'eq.true',
       order: 'created_at.desc',
       limit: '50',
     });
+    const fields = 'id,display_name,community,message,created_at';
     let result: Response;
     try {
-      result = await serviceFetch(`${TABLE_URL}?${query}`, { headers: serviceHeaders });
+      result = await serviceFetch(`${TABLE_URL}?${query(`${fields},reply,replied_at`)}`, { headers: serviceHeaders });
+      // Before the reply migration, the reply columns are unknown (HTTP 400).
+      if (result.status === 400) {
+        result = await serviceFetch(`${TABLE_URL}?${query(fields)}`, { headers: serviceHeaders });
+      }
     } catch (error) {
       return isTimeout(error)
         ? respond({ error: 'Messages took too long to load.' }, 504)

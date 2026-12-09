@@ -40,7 +40,7 @@ const state = {
   me: null,
   overview: null,
   mail: { q: 'in:inbox', list: [], next: null, open: null, loading: false },
-  notes: { status: 'pending', list: [], loading: false },
+  notes: { status: 'pending', list: [], loading: false, drafts: {} },
   compose: { to: '', cc: '', subject: '', body: '', replyTo: null },
 };
 
@@ -241,7 +241,39 @@ function renderMessages() {
     ? `<button class="adm-btn" type="button" data-approve="${esc(note.id)}" data-value="false">Unpublish</button>`
     : `<button class="adm-btn primary" type="button" data-approve="${esc(note.id)}" data-value="true">Approve</button>`}
       <button class="adm-btn danger" type="button" data-delete="${esc(note.id)}">Delete</button>
-    </div></article>`).join('')}</div>`;
+    </div>
+    ${renderReply(note)}</article>`).join('')}</div>`;
+}
+
+/** Pamella's public reply, shown under the note on the Messages page. */
+function renderReply(note) {
+  if (note.replyUnavailable) {
+    return '<p class="adm-muted adm-small adm-reply-off">Replies turn on once the reply migration has been run in Supabase.</p>';
+  }
+  const draft = state.notes.drafts?.[note.id];
+  const text = draft ?? note.reply ?? '';
+  return `<form class="adm-reply" data-form="note-reply" data-id="${esc(note.id)}">
+      <label class="adm-small" for="reply-${esc(note.id)}">${note.reply ? 'Your reply (public, under this note)' : 'Reply publicly'}</label>
+      <textarea id="reply-${esc(note.id)}" name="reply" maxlength="1000" rows="3" placeholder="Write a reply. It shows under this note on the wall.">${esc(text)}</textarea>
+      ${note.approved ? '' : '<p class="adm-muted adm-small">Your reply appears once you approve this note.</p>'}
+      <div class="adm-row">
+        <button class="adm-btn primary" type="submit">${note.reply ? 'Update reply' : 'Post reply'}</button>
+        ${note.reply ? `<button class="adm-btn danger" type="button" data-remove-reply="${esc(note.id)}">Remove reply</button>` : ''}
+      </div>
+    </form>`;
+}
+
+async function saveReply(id, text, button) {
+  if (button) button.disabled = true;
+  try {
+    await api('messages.reply', { body: { id, reply: text } });
+    if (state.notes.drafts) delete state.notes.drafts[id];
+    toast(text ? 'Reply saved.' : 'Reply removed.');
+    loadNotes();
+  } catch (error) {
+    if (button) button.disabled = false;
+    toast(error.message);
+  }
 }
 
 function render() {
@@ -404,6 +436,9 @@ document.addEventListener('click', async (event) => {
       target.disabled = false;
       toast(error.message);
     }
+  } else if (dataset.removeReply) {
+    if (!window.confirm('Remove your reply from this note?')) return;
+    saveReply(dataset.removeReply, '', target);
   } else if (dataset.delete) {
     if (!window.confirm('Delete this message permanently?')) return;
     target.disabled = true;
@@ -431,6 +466,16 @@ document.addEventListener('submit', async (event) => {
     return;
   }
 
+  if (form.dataset.form === 'note-reply') {
+    const text = String(data.reply || '').trim();
+    if (text.length < 2) {
+      toast('Please write a reply first.');
+      return;
+    }
+    saveReply(form.dataset.id, text, form.querySelector('[type="submit"]'));
+    return;
+  }
+
   if (form.dataset.form === 'compose') {
     Object.assign(state.compose, data);
     const button = form.querySelector('[type="submit"]');
@@ -452,6 +497,11 @@ document.addEventListener('submit', async (event) => {
 
 /* Keep a half-written email when switching tabs. */
 document.addEventListener('input', (event) => {
+  const replyForm = event.target.closest('[data-form="note-reply"]');
+  if (replyForm) {
+    state.notes.drafts = { ...(state.notes.drafts || {}), [replyForm.dataset.id]: event.target.value };
+    return;
+  }
   const form = event.target.closest('[data-form="compose"]');
   if (form && event.target.name in state.compose) state.compose[event.target.name] = event.target.value;
 });

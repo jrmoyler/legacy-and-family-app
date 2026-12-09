@@ -124,6 +124,11 @@ a { color: var(--teal-deep); }
 /* Message wall */
 .adm-notes { display: grid; gap: 10px; }
 .adm-note p { margin: 6px 0 10px; overflow-wrap: anywhere; }
+.adm-reply { display: grid; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.adm-reply label { font-weight: 700; }
+.adm-reply textarea { width: 100%; min-height: 76px; resize: vertical; padding: 9px 11px; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); line-height: 1.5; }
+.adm-reply .adm-muted { margin: 0; }
+.adm-reply-off { margin-top: 10px; }
 .adm-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--warn-chip); color: var(--gold-ink); }
 .adm-tag.ok { background: var(--teal-chip); color: var(--teal-deep); }
 

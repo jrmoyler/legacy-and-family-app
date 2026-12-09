@@ -57,10 +57,17 @@ async function pendingMessageCount() {
 
 async function listMessages(status) {
   const filter = status === 'approved' ? '&approved=eq.true' : status === 'all' ? '' : '&approved=eq.false';
-  const response = await supabase(
-    `compassion_messages?select=id,display_name,community,message,approved,created_at,reviewed_at${filter}&order=created_at.desc&limit=100`,
+  const read = (fields) => supabase(
+    `compassion_messages?select=id,display_name,community,message,approved,created_at,reviewed_at${fields}${filter}&order=created_at.desc&limit=100`,
   );
-  return response.json();
+  try {
+    return await (await read(',reply,replied_at')).json();
+  } catch (error) {
+    /* Before the reply migration runs, the reply columns do not exist yet. */
+    if (!/Supabase returned 400/.test(error.message)) throw error;
+    const rows = await (await read('')).json();
+    return rows.map((row) => ({ ...row, replyUnavailable: true }));
+  }
 }
 
 async function setApproved(id, approved) {
@@ -68,6 +75,33 @@ async function setApproved(id, approved) {
     method: 'PATCH',
     headers: { Prefer: 'return=representation' },
     body: JSON.stringify({ approved, reviewed_at: new Date().toISOString() }),
+  });
+  const rows = await response.json();
+  if (!rows.length) throw fail(404, 'That message no longer exists.');
+  return rows[0];
+}
+
+/** Replies keep paragraph breaks but lose other control characters. */
+const cleanReply = (value) =>
+  (typeof value === 'string' ? value : '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ')
+    .replace(/[ ]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+/** Save, replace, or (with an empty reply) remove Pamella's public reply. */
+async function setReply(id, text) {
+  const reply = cleanReply(text);
+  if (reply.length === 1) throw fail(400, 'Please write a little more.');
+  if (reply.length > 1000) throw fail(400, 'Please keep the reply under 1,000 characters.');
+  const response = await supabase(`compassion_messages?id=eq.${id}`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify(reply
+      ? { reply, replied_at: new Date().toISOString() }
+      : { reply: null, replied_at: null }),
   });
   const rows = await response.json();
   if (!rows.length) throw fail(404, 'That message no longer exists.');
@@ -233,7 +267,7 @@ async function overview(session) {
    -------------------------------------------------------------------------- */
 
 const READS = new Set(['me', 'overview', 'gmail.list', 'gmail.get', 'messages.list']);
-const WRITES = new Set(['logout', 'gmail.modify', 'gmail.trash', 'gmail.untrash', 'gmail.send', 'gmail.reply', 'messages.approve', 'messages.delete']);
+const WRITES = new Set(['logout', 'gmail.modify', 'gmail.trash', 'gmail.untrash', 'gmail.send', 'gmail.reply', 'messages.approve', 'messages.reply', 'messages.delete']);
 
 module.exports = async function admin(req, res) {
   const query = req.query || {};
@@ -296,6 +330,9 @@ module.exports = async function admin(req, res) {
       case 'messages.approve':
         if (!UUID.test(String(body.id))) throw fail(400, 'Choose a message.');
         return reply(res, 200, { message: await setApproved(body.id, body.approved !== false) });
+      case 'messages.reply':
+        if (!UUID.test(String(body.id))) throw fail(400, 'Choose a message.');
+        return reply(res, 200, { message: await setReply(body.id, body.reply) });
       case 'messages.delete':
         if (!UUID.test(String(body.id))) throw fail(400, 'Choose a message.');
         await deleteMessage(body.id);

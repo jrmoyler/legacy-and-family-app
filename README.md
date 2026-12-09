@@ -320,7 +320,9 @@ app and tells search engines not to index it.
 - **Gmail** — search, read, mark read or unread, star, archive, trash and
   restore, reply, and send new mail from the owner's own address.
 - **Message wall** — approve, unpublish, or delete visitor notes in Supabase,
-  instead of editing rows in the Studio SQL editor.
+  instead of editing rows in the Studio SQL editor — and **reply** to a note.
+  The reply shows publicly under the note on the Messages page (once the note
+  is approved), and can be edited or removed from the same box.
 
 **How access works**
 
@@ -343,7 +345,10 @@ which never goes to the browser.
    (and one per preview domain you want to sign in on).
 3. *Supabase → Project settings → API.* Copy the `service_role` key, and run the
    migration `supabase/migrations/20261004120000_admin_dashboard_delete_messages.sql`
-   (`supabase db push`) so the dashboard can delete rejected notes.
+   and `supabase/migrations/20261209120000_add_compassion_message_replies.sql`
+   (`supabase db push`) so the dashboard can delete rejected notes and reply.
+   Until the reply migration runs, the wall keeps working without replies
+   and the dashboard says replies are not switched on yet.
 4. *Vercel → Project → Settings → Environment Variables* (Production):
 
    | Variable | Value |

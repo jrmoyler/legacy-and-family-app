@@ -23,6 +23,8 @@ const { env, supabaseUrl } = require('./_admin');
 
 const TIMEOUT = 8000;
 const MAX_BODY = 4096;
+const WALL_FIELDS = 'id,display_name,community,message,created_at';
+const REPLY_FIELDS = 'reply,replied_at';
 const CONTACT = /(https?:\/\/|www\.|\b[^\s@]+@[^\s@]+\.[^\s@]+\b|\+?\d[\d\s().-]{7,}\d)/i;
 
 
@@ -98,14 +100,17 @@ module.exports = async function compassionMessages(req, res) {
   if (!key) return reply(res, 503, { configured: false, error: 'Message service is unavailable.' });
 
   if (req.method === 'GET') {
-    const query = new URLSearchParams({
-      select: 'id,display_name,community,message,created_at',
+    const query = (select) => new URLSearchParams({
+      select,
       approved: 'eq.true',
       order: 'created_at.desc',
       limit: '50',
     });
     try {
-      const result = await service(key, `compassion_messages?${query}`);
+      let result = await service(key, `compassion_messages?${query(`${WALL_FIELDS},${REPLY_FIELDS}`)}`);
+      /* Until the reply migration is applied, PostgREST rejects the unknown
+         columns with a 400. Keep the wall up without replies. */
+      if (result.status === 400) result = await service(key, `compassion_messages?${query(WALL_FIELDS)}`);
       if (!result.ok) {
         console.error('Message wall read returned', result.status);
         return reply(res, 502, { error: 'Messages could not be loaded.' });
