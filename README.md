@@ -89,16 +89,46 @@ source.
 
 ## Routing
 
-Hash-based, so every screen is linkable and the browser Back button works:
+Every screen has a real address (`src/routes.js`), moved between with the
+History API so a click does not reload the page:
 
 ```
-#/            welcome
-#/home        #/series     #/read      #/legacy    #/shop     #/messages
-#/cart        #/checkout   #/checkout-success
-#/tools       #/library    #/network
-#/about       #/disclaimer #/status
-#/book/<book-id>       #/lesson/<lesson-id>       #/product/<product-id>
+/                 welcome          /legacy-inventory   the Legacy Inventory
+/home  /series  /read  /shop  /messages  /about  /disclaimer  /status
+/tools  /network  /library  /cart  /checkout  /checkout-success
+/books/<slug>     a book (e.g. /books/compassion-and-legacy)
+/read/<lesson-id> a free reading
+/journal  /workbook               the two companions
+/shop/<product-id>                every other product
 ```
+
+Old `#/...` links (in reels, bios, bookmarks, and old Stripe receipts) are
+forwarded on load: `/#/product/legacy` becomes `/books/compassion-and-legacy`.
+
+### Pre-rendered pages, robots.txt, and sitemap.xml
+
+`node tools/prerender.mjs` writes a complete HTML file for every public page
+(`index.html`, `journal.html`, `books/*.html`, …), plus `404.html`,
+`robots.txt`, and `sitemap.xml`. Each file carries the page's own title,
+description, canonical address, Open Graph tags, JSON-LD structured data
+(`src/seo.js`), and the full text of the screen, so search engines and AI
+crawlers that do not run scripts read the page as a visitor sees it. The app
+then starts and takes over.
+
+These files are generated: never edit them by hand. Change `src/` and run the
+script; `npm run check` fails if they are out of date. A page's `<lastmod>` in
+the sitemap moves only when that page's content changes
+(`tools/sitemap-lastmod.json`).
+
+### Visits from AI assistants
+
+The one thing the site counts: a visit referred by ChatGPT, Perplexity,
+Gemini, Copilot, or Claude (by referrer or `utm_source`). The browser sends
+one beacon per tab to `/api/visit`, which stores the assistant, the page, and
+the time in `ai_referrals` (apply
+`supabase/migrations/20261218120000_ai_referrals.sql`). No cookie and no
+identifier. Checkout also asks an optional "How did you hear about us?" on
+the Stripe page; answers show on each payment in the Stripe dashboard.
 
 Scroll position is remembered per route and restored on Back and Forward only,
 so returning to the series lands on the book you clicked while a fresh
@@ -106,8 +136,8 @@ navigation always starts at the top. Route changes scroll instantly —
 `scroll-behavior: smooth` is right for an in-page anchor and wrong for a page
 that should already be at the top when it appears.
 
-Unknown routes fall back to the welcome screen; an unknown detail id falls
-back to that section's index.
+Unknown addresses get `404.html`; an unknown detail id falls back to that
+section's index.
 
 ## Three rules the code enforces
 
@@ -123,7 +153,7 @@ is gone. The positioning is fixed and appears verbatim in `data.js`:
 
 > We do not prepare legal documents. We help families arrive prepared.
 
-The app now sells books. `#/disclaimer` is the visible disclaimer page the
+The app now sells books. `/disclaimer` is the visible disclaimer page the
 handoff calls for, and every screen that touches estate content links to it.
 
 ### 2. No series numbering is asserted as settled
@@ -135,7 +165,7 @@ disagreement rather than pick a side.
 So books carry a `seriesLabel` **only** where the current covers and the
 current scheme agree — Series 1 and Series 2. Everywhere else it is `null` and
 the book renders by title alone. The 54-page collection is listed by its three
-titles rather than as "Books 1–3". Every conflict is enumerated on `#/status`.
+titles rather than as "Books 1–3". Every conflict is enumerated on `/status`.
 
 ### 3. The Legacy Inventory has nothing to type into
 
@@ -206,7 +236,7 @@ python3 tools/build_product_covers.py --root .
 
 ## The Network page
 
-`#/network` lists the people around the series with the one contact detail each
+`/network` lists the people around the series with the one contact detail each
 of them supplied — an email or a website — plus a `.vcf` export built in the
 page (nothing is uploaded). All four entries now carry their own headshot. The
 `headshot` field may still be `null` for anyone added later, in which case the
@@ -214,7 +244,7 @@ card renders a lettered placeholder of exactly the same size, so adding a photo
 never moves the grid. See `assets/network/README.md` for the file naming and
 sizes.
 
-Pamella's headshot is also the portrait in the `#/about` header — the About page
+Pamella's headshot is also the portrait in the `/about` header — the About page
 reads it straight off her Network entry (`AUTHOR_PORTRAIT` in `src/data.js`), so
 one file serves both screens.
 
@@ -225,14 +255,14 @@ grid split `www.manninsurancegroup.com` as "manninsurancegro / up.com".
 
 ## Production status
 
-`#/status` is a working page, not decoration. It carries the open blockers,
+`/status` is a working page, not decoration. It carries the open blockers,
 the numbering collisions, the fixed-in-text legal defects, the outstanding
 written releases, and the items that need a human to confirm (F4, the social
 handle). It is linked from the sidebar and from the series page.
 
 ## Public compassion messages
 
-`#/messages` reads approved notes and accepts new submissions through
+`/messages` reads approved notes and accepts new submissions through
 `api/messages.js` on this origin, which talks to Supabase project
 `qxeadbfvsagupoykirer` with the deployment's `SUPABASE_SERVICE_ROLE_KEY`. When
 that key is not set it answers `configured: false`, and only then does the

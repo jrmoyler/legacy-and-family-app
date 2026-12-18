@@ -1,19 +1,22 @@
 /**
  * The Compassion Hub — application entry point.
  *
- * Responsibilities: hash routing, rendering, and event delegation.
+ * Responsibilities: path routing, rendering, the head's metadata, and event
+ * delegation.
  * Screen markup lives in src/screens.js; state lives in src/state.js.
  */
 
 import { $, $$ } from './src/dom.js';
 import { screens, compassionMessageList, mySharedMessages } from './src/screens.js';
-import { sidebar, appbar, tabbar, overlays, hrefFor } from './src/components.js';
+import { sidebar, appbar, tabbar, overlays } from './src/components.js';
+import { parsePath, legacyHashToPath, pathForScreen } from './src/routes.js';
+import { pageMeta, jsonLdText } from './src/seo.js';
 import { mountPlayer } from './src/player.js';
 import { mountMargaret } from './src/margaret.js';
 import { passItOn } from './src/cards.js';
 import {
-  BRAND, CATEGORIES, COMPASSION_API_URL, COMPASSION_FALLBACK_URL, WALL_STARTER_NOTES, PRODUCTS, FORMAT_SHORT,
-  bookById, lessonById, productById, networkById,
+  BRAND, CATEGORIES, COMPASSION_API_URL, COMPASSION_FALLBACK_URL, WALL_STARTER_NOTES, LISTED_PRODUCTS, FORMAT_SHORT,
+  SITE_URL, productById, networkById,
 } from './src/data.js';
 import {
   state, loadState, saveState, toggleSection, toggleLesson,
@@ -32,34 +35,56 @@ const overlayRoot = $('#overlays');
    Routing
    ========================================================================== */
 
-/** Screens reachable directly by URL. */
-const isScreen = (name) => Object.prototype.hasOwnProperty.call(screens, name);
+/**
+ * Every screen has a real address (src/routes.js), and every public one is
+ * also a static HTML file written by tools/prerender.mjs. The first page is
+ * served whole by the host; from then on the app moves between pages with the
+ * History API, so a click does not reload anything.
+ */
+const currentRoute = () => parsePath(location.pathname);
 
-/** Routes of the form `#/<head>/<id>`, each with its own lookup and fallback. */
-const DETAIL_ROUTES = {
-  book: { key: 'book', lookup: bookById, fallback: 'series' },
-  lesson: { key: 'lesson', lookup: lessonById, fallback: 'read' },
-  product: { key: 'product', lookup: productById, fallback: 'shop' },
-};
-
-function parseHash() {
-  const raw = location.hash.replace(/^#\/?/, '');
-  if (!raw) return { screen: 'welcome' };
-
-  const [head, ...rest] = raw.split('/');
-  const detail = DETAIL_ROUTES[head];
-  if (detail) {
-    const id = decodeURIComponent(rest.join('/') || '');
-    return detail.lookup(id) ? { screen: head, [detail.key]: id } : { screen: detail.fallback };
+/** Go to an address inside the app. The same address re-renders in place,
+    which keeps its query string (a Stripe session_id, for one). */
+function navigate(path, { replace = false } = {}) {
+  const url = new URL(path, location.origin);
+  if (url.pathname !== location.pathname || url.search !== location.search) {
+    history[replace ? 'replaceState' : 'pushState'](null, '', `${url.pathname}${url.search}${url.hash}`);
   }
-  return isScreen(head) ? { screen: head } : { screen: 'welcome' };
+  renderRoute();
 }
 
-/** Navigate by screen id. The hashchange listener does the rendering. */
+/** Navigate by screen id. */
 function go(screen) {
-  const next = hrefFor(screen);
-  if (location.hash === next) renderRoute();
-  else location.hash = next;
+  navigate(pathForScreen(screen));
+}
+
+/**
+ * The in-app address an `<a>` points to, or null when the browser should
+ * follow it itself: another site, a new tab, a download, an in-page anchor,
+ * or a page outside the app such as /card or a file under /assets.
+ */
+function internalPath(link, event) {
+  if (event.defaultPrevented || event.button !== 0) return null;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
+  if (link.hasAttribute('download') || (link.target && link.target !== '_self')) return null;
+  const url = new URL(link.href, location.href);
+  if (url.origin !== location.origin) return null;
+  if (url.pathname === location.pathname && url.search === location.search && url.hash) return null;
+  if (parsePath(url.pathname).notFound) return null;
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+/**
+ * Links from before the move to real addresses (`/#/product/legacy`) are in
+ * reels, bios, and bookmarks. The hash never reaches the server, so it is
+ * forwarded here, keeping any query string — old Stripe receipts came back
+ * as `/?checkout=success&session_id=…#/checkout-success`.
+ */
+function forwardLegacyHash() {
+  const path = legacyHashToPath(location.hash);
+  if (!path) return false;
+  history.replaceState(null, '', `${path}${location.search}`);
+  return true;
 }
 
 /* ==========================================================================
@@ -80,7 +105,7 @@ function paint({ entering = false } = {}) {
    top when it appears, not glide there. Every programmatic reset is therefore
    explicitly instant. */
 
-const currentKey = () => location.hash || '#/';
+const currentKey = () => location.pathname;
 
 /** Where each route was left, so Back returns to the card you clicked. */
 const scrollMemory = new Map();
@@ -91,19 +116,29 @@ let renderedKey = null;
 let cameFromHistory = false;
 
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-window.addEventListener('popstate', () => { cameFromHistory = true; });
+window.addEventListener('popstate', () => {
+  /* Back from an in-page anchor stays on the same page: nothing to render. */
+  if (currentKey() === renderedKey) return;
+  cameFromHistory = true;
+  renderRoute();
+});
+window.addEventListener('hashchange', () => {
+  if (forwardLegacyHash()) renderRoute();
+});
 
 /** Full navigation: render, place the scroll, move focus to the new page. */
 function renderRoute() {
   if (renderedKey !== null) scrollMemory.set(renderedKey, window.scrollY);
 
-  const route = parseHash();
+  const route = currentRoute();
   state.screen = route.screen;
   if (route.book) state.activeBook = route.book;
   if (route.lesson) state.activeLesson = route.lesson;
   if (route.product) state.activeProduct = route.product;
 
-  const arriving = renderedKey !== currentKey();
+  /* The first paint replaces the pre-rendered copy of the same page, so it
+     does not animate in. */
+  const arriving = renderedKey !== null && renderedKey !== currentKey();
   paint({ entering: arriving });
   renderedKey = currentKey();
 
@@ -112,7 +147,7 @@ function renderRoute() {
   window.scrollTo({ top: remembered || 0, left: 0, behavior: 'instant' });
 
   view.focus({ preventScroll: true });
-  document.title = titleFor(state.screen);
+  updateHead(route);
 
   if (state.screen === 'messages') {
     /* A restored draft may already be complete enough to send. */
@@ -140,24 +175,41 @@ function refresh() {
   }
 }
 
-const TITLES = {
-  welcome: `${BRAND.appFull} — ${BRAND.tagline}`,
-  home: 'Your reading',
-  series: 'The Series',
-  read: 'Read',
-  legacy: 'The Legacy Inventory',
-  shop: 'Shop',
-  cart: 'Your cart',
-  checkout: 'Checkout',
-  'checkout-success': 'Order confirmed',
-  tools: 'Tools',
-  library: 'My Library',
-  network: 'Network',
-  about: BRAND.author,
-  disclaimer: 'Disclaimers',
-  status: 'Production status',
-  messages: 'Messages of Compassion',
-};
+/* --- the head ----------------------------------------------------------
+   The same title, description, canonical address, preview tags, and
+   structured data the pre-render writes into each page's HTML, kept current
+   as the visitor moves around (src/seo.js builds both). */
+
+function setMeta(attr, key, content) {
+  let el = document.head.querySelector(`meta[${attr}="${key}"]`);
+  if (!el) {
+    el = document.createElement('meta');
+    el.setAttribute(attr, key);
+    document.head.append(el);
+  }
+  el.setAttribute('content', content);
+}
+
+function updateHead(route) {
+  const meta = pageMeta(route);
+  const url = `${SITE_URL}${meta.path}`;
+  document.title = meta.title;
+  setMeta('name', 'description', meta.description);
+  setMeta('name', 'robots', meta.noindex ? 'noindex, follow' : 'index, follow');
+  setMeta('property', 'og:title', meta.title);
+  setMeta('property', 'og:description', meta.description);
+  setMeta('property', 'og:url', url);
+  setMeta('property', 'og:type', meta.type === 'book' ? 'book' : meta.type === 'profile' ? 'profile' : meta.type === 'article' ? 'article' : 'website');
+  setMeta('property', 'og:image', meta.image.url);
+  setMeta('property', 'og:image:alt', meta.image.alt);
+  setMeta('name', 'twitter:title', meta.title);
+  setMeta('name', 'twitter:description', meta.description);
+  setMeta('name', 'twitter:image', meta.image.url);
+  const canonical = document.head.querySelector('link[rel="canonical"]');
+  if (canonical) canonical.href = url;
+  const ld = document.getElementById('structured-data');
+  if (ld) ld.textContent = jsonLdText(meta.jsonLd);
+}
 
 let compassionLoadRequest = 0;
 let checkoutVerifyRequest = 0;
@@ -335,19 +387,6 @@ function setCompassionFormStatus(form, type, message) {
   const detail = document.createElement('span');
   detail.textContent = message;
   status.replaceChildren(heading, detail);
-}
-
-function titleFor(screen) {
-  if (screen === 'welcome') return TITLES.welcome;
-
-  const detail = {
-    book: () => bookById(state.activeBook)?.title,
-    lesson: () => lessonById(state.activeLesson)?.title,
-    product: () => productById(state.activeProduct)?.title,
-  }[screen];
-
-  const name = detail ? detail() : TITLES[screen];
-  return `${name || BRAND.app} — ${BRAND.app}`;
 }
 
 /* ==========================================================================
@@ -580,6 +619,17 @@ document.addEventListener('click', (event) => {
   const hit = (selector) => event.target.closest(selector);
   let el;
 
+  /* --- links inside the app move without a reload --- */
+  const link = hit('a[href]');
+  if (link) {
+    const path = internalPath(link, event);
+    if (path) {
+      event.preventDefault();
+      navigate(path);
+    }
+    return;
+  }
+
   /* --- overlays --- */
   if ((el = hit('[data-close-sheet]'))) {
     const then = el.dataset.then;
@@ -670,7 +720,7 @@ document.addEventListener('click', (event) => {
     state.category = el.dataset.cat;
     saveState();
     refresh();
-    const shown = PRODUCTS.filter((p) => p.cats.includes(state.category)).length;
+    const shown = LISTED_PRODUCTS.filter((p) => p.cats.includes(state.category)).length;
     announce(`${state.category}: ${shown} item${shown === 1 ? '' : 's'}`);
     return;
   }
@@ -764,13 +814,60 @@ document.addEventListener('submit', async (event) => {
 });
 
 /* ==========================================================================
+   Visits from AI assistants
+   ========================================================================== */
+
+/**
+ * The one thing the Hub counts: whether a visit came from an AI assistant's
+ * answer, which assistant, and which page it landed on. No cookie, no ID, no
+ * address — one anonymous line per browser tab, so Pamella can see whether
+ * ChatGPT or Perplexity is sending readers. Described on the Disclaimers page.
+ */
+const ASSISTANT_HOSTS = {
+  'chatgpt.com': 'chatgpt',
+  'chat.openai.com': 'chatgpt',
+  'perplexity.ai': 'perplexity',
+  'gemini.google.com': 'gemini',
+  'copilot.microsoft.com': 'copilot',
+  'claude.ai': 'claude',
+};
+
+function assistantSource() {
+  const tag = new URLSearchParams(location.search).get('utm_source')?.toLowerCase() || '';
+  const fromTag = Object.entries(ASSISTANT_HOSTS).find(([host, id]) => tag === id || tag === host || tag.endsWith(`.${host}`));
+  if (fromTag) return fromTag[1];
+  let host = '';
+  try {
+    host = new URL(document.referrer).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+  const match = Object.entries(ASSISTANT_HOSTS).find(([known]) => host === known || host.endsWith(`.${known}`));
+  return match ? match[1] : '';
+}
+
+function countAssistantVisit() {
+  const source = assistantSource();
+  if (!source || !navigator.sendBeacon) return;
+  try {
+    if (sessionStorage.getItem('hub:assistant-visit')) return;
+    sessionStorage.setItem('hub:assistant-visit', source);
+  } catch {
+    /* storage blocked: count it anyway, once per page load */
+  }
+  const body = new Blob([JSON.stringify({ source, path: location.pathname })], { type: 'application/json' });
+  navigator.sendBeacon('/api/visit', body);
+}
+
+/* ==========================================================================
    Boot
    ========================================================================== */
 loadState();
 overlayRoot.innerHTML = overlays();
 mountWidgets();
-window.addEventListener('hashchange', renderRoute);
+forwardLegacyHash();
 renderRoute();
+countAssistantVisit();
 
 if (!state.onboardingSeen) {
   markOnboardingSeen();

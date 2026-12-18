@@ -40,6 +40,6 @@ state.checkoutEmail = 'buyer@example.com';
 const confirmed = screens['checkout-success']();
 assert.ok(confirmed.includes('Payment confirmed'), 'Paid confirmation state is missing');
 assert.ok(confirmed.includes('The Benefit of Having Compassion'), 'Purchased product is missing from confirmation');
-assert.ok(confirmed.includes('#/product/benefit'), 'Purchased download link is missing');
+assert.ok(confirmed.includes('href="/shop/benefit"'), 'Purchased download link is missing');
 
 console.log(`Rendered screen verification passed: ${Object.keys(screens).length} routes`);

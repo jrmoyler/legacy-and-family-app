@@ -1,0 +1,8 @@
+# The Compassion Hub — every crawler, search engine and AI assistant alike,
+# is welcome to read and cite the public pages.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+Sitemap: https://thecompassionhub.org/sitemap.xml

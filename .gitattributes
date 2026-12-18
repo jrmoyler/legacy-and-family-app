@@ -5,3 +5,28 @@
 *.pdf -text -diff -merge
 # vCards must keep their CRLF line endings (RFC 6350).
 *.vcf -text -diff -merge
+# Written by tools/prerender.mjs; collapsed in diffs. Edit src/ instead.
+/index.html linguist-generated
+/404.html linguist-generated
+/about.html linguist-generated
+/cart.html linguist-generated
+/checkout.html linguist-generated
+/checkout-success.html linguist-generated
+/disclaimer.html linguist-generated
+/home.html linguist-generated
+/journal.html linguist-generated
+/legacy-inventory.html linguist-generated
+/library.html linguist-generated
+/messages.html linguist-generated
+/network.html linguist-generated
+/read.html linguist-generated
+/series.html linguist-generated
+/shop.html linguist-generated
+/status.html linguist-generated
+/tools.html linguist-generated
+/workbook.html linguist-generated
+/books/*.html linguist-generated
+/read/*.html linguist-generated
+/shop/*.html linguist-generated
+/sitemap.xml linguist-generated
+/tools/sitemap-lastmod.json linguist-generated
