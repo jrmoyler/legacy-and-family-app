@@ -33,6 +33,32 @@ function safeParse(body) {
   }
 }
 
+/**
+ * "How did you hear about us?" on the Stripe payment page. Stripe allows
+ * letters and digits only in the key and option values; the labels are free
+ * text. The AI assistant answers come first, because they are what this
+ * question exists to measure.
+ */
+const HEARD_ABOUT_FIELD = {
+  key: 'heardabout',
+  label: { type: 'custom', custom: 'How did you hear about us?' },
+  type: 'dropdown',
+  optional: true,
+  dropdown: {
+    options: [
+      { label: 'ChatGPT', value: 'chatgpt' },
+      { label: 'Another AI assistant', value: 'aiassistant' },
+      { label: 'Google or another search', value: 'google' },
+      { label: 'Instagram', value: 'instagram' },
+      { label: 'Facebook', value: 'facebook' },
+      { label: 'YouTube', value: 'youtube' },
+      { label: 'Church or ministry', value: 'church' },
+      { label: 'A friend or family member', value: 'friend' },
+      { label: 'Somewhere else', value: 'other' },
+    ],
+  },
+};
+
 module.exports = async function createCheckoutSession(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -80,8 +106,11 @@ module.exports = async function createCheckoutSession(req, res) {
       }),
       metadata: { product_ids: productIds.join(',') },
       payment_intent_data: { metadata: { product_ids: productIds.join(',') } },
-      success_url: `${siteUrl}/?checkout=success&session_id={CHECKOUT_SESSION_ID}#/checkout-success`,
-      cancel_url: `${siteUrl}/#/checkout`,
+      /* Optional, one tap: answers show on each payment in the Stripe
+         dashboard, so Pamella can see how many buyers an AI assistant sent. */
+      custom_fields: [HEARD_ABOUT_FIELD],
+      success_url: `${siteUrl}/checkout-success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${siteUrl}/checkout`,
     });
 
     return reply(res, 200, { url: session.url });

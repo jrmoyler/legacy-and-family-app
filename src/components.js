@@ -8,14 +8,17 @@ import {
 } from './data.js';
 import { state } from './state.js';
 import {
+  pathForScreen, pathForBook, pathForLesson, pathForProduct,
+} from './routes.js';
+import {
   arrowLeft, cartIcon, bigCheck, closeIcon, chevron, toolsIcon, contactCardIcon, downloadIcon, externalIcon,
 } from './icons.js';
 
-/** Hash route for a screen id. */
-export const hrefFor = (screen) => (screen === 'welcome' ? '#/' : `#/${screen}`);
-export const hrefForBook = (id) => `#/book/${encodeURIComponent(id)}`;
-export const hrefForLesson = (id) => `#/lesson/${encodeURIComponent(id)}`;
-export const hrefForProduct = (id) => `#/product/${encodeURIComponent(id)}`;
+/** Real paths, defined once in routes.js. app.js intercepts the clicks. */
+export const hrefFor = pathForScreen;
+export const hrefForBook = pathForBook;
+export const hrefForLesson = pathForLesson;
+export const hrefForProduct = pathForProduct;
 
 const currentTab = () => TAB_OF[state.screen] || null;
 

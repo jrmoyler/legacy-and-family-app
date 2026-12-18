@@ -1,0 +1,170 @@
+{
+  "/": {
+    "hash": "a8ced6e4e382b445",
+    "lastmod": "2026-12-18"
+  },
+  "/home": {
+    "hash": "3f54bb26e7f8dd4b",
+    "lastmod": "2026-12-18"
+  },
+  "/series": {
+    "hash": "09ff7d9ad8880d06",
+    "lastmod": "2026-12-18"
+  },
+  "/read": {
+    "hash": "3b87e23f42a011ea",
+    "lastmod": "2026-12-18"
+  },
+  "/legacy-inventory": {
+    "hash": "38bebead04e0419c",
+    "lastmod": "2026-12-18"
+  },
+  "/shop": {
+    "hash": "b579f3a693b3b258",
+    "lastmod": "2026-12-18"
+  },
+  "/cart": {
+    "hash": "c1398c64e78141b1",
+    "lastmod": "2026-12-18"
+  },
+  "/checkout": {
+    "hash": "e9e74b8fbfe0948b",
+    "lastmod": "2026-12-18"
+  },
+  "/checkout-success": {
+    "hash": "bfdc4e4efb9fec07",
+    "lastmod": "2026-12-18"
+  },
+  "/tools": {
+    "hash": "6a0560a5f6b4abd5",
+    "lastmod": "2026-12-18"
+  },
+  "/library": {
+    "hash": "f896d7cfdbd0915c",
+    "lastmod": "2026-12-18"
+  },
+  "/network": {
+    "hash": "75af8626c978e337",
+    "lastmod": "2026-12-18"
+  },
+  "/about": {
+    "hash": "5a0bf10a1d55df73",
+    "lastmod": "2026-12-18"
+  },
+  "/disclaimer": {
+    "hash": "cf97ad49f3a29d2e",
+    "lastmod": "2026-12-18"
+  },
+  "/status": {
+    "hash": "9edc050781657a12",
+    "lastmod": "2026-12-18"
+  },
+  "/messages": {
+    "hash": "26bcb93700d0f6aa",
+    "lastmod": "2026-12-18"
+  },
+  "/books/the-benefit-of-having-compassion": {
+    "hash": "7f3b482e14d3fce0",
+    "lastmod": "2026-12-18"
+  },
+  "/books/born-or-nurtured-in-compassion": {
+    "hash": "fe0805cb3cf558ff",
+    "lastmod": "2026-12-18"
+  },
+  "/books/compassion-and-legacy": {
+    "hash": "006b4cc4a7b9ca3a",
+    "lastmod": "2026-12-18"
+  },
+  "/books/compassion-or-confusion": {
+    "hash": "9c08706c99b19197",
+    "lastmod": "2026-12-18"
+  },
+  "/books/compassion-and-commitment": {
+    "hash": "5bb4b75bd5ce8447",
+    "lastmod": "2026-12-18"
+  },
+  "/books/compassion-and-companionship": {
+    "hash": "b26d28d177755702",
+    "lastmod": "2026-12-18"
+  },
+  "/read/forty-seconds": {
+    "hash": "7cb307feb1b15b94",
+    "lastmod": "2026-12-18"
+  },
+  "/read/own-cup": {
+    "hash": "770a469f6a708c18",
+    "lastmod": "2026-12-18"
+  },
+  "/read/born-or-nurtured": {
+    "hash": "ca032e1ea6e58f24",
+    "lastmod": "2026-12-18"
+  },
+  "/read/confusion": {
+    "hash": "3fd6585203852846",
+    "lastmod": "2026-12-18"
+  },
+  "/read/legacy-is-more": {
+    "hash": "e37a77ad27d86668",
+    "lastmod": "2026-12-18"
+  },
+  "/read/compassionship": {
+    "hash": "5b53f2a838e9ec49",
+    "lastmod": "2026-12-18"
+  },
+  "/shop/compassion-card": {
+    "hash": "0c6cbc85a4e0d1df",
+    "lastmod": "2026-12-18"
+  },
+  "/shop/benefit": {
+    "hash": "8ed9e3a01ef6db52",
+    "lastmod": "2026-12-18"
+  },
+  "/shop/nurtured": {
+    "hash": "e675d6a3dea03475",
+    "lastmod": "2026-12-18"
+  },
+  "/shop/legacy": {
+    "hash": "cd9a7f45ac7a1902",
+    "lastmod": "2026-12-18"
+  },
+  "/shop/confusion": {
+    "hash": "fb5460d953d28045",
+    "lastmod": "2026-12-18"
+  },
+  "/shop/commitment": {
+    "hash": "0b408f0decb5b825",
+    "lastmod": "2026-12-18"
+  },
+  "/shop/companionship": {
+    "hash": "c67240be9b2eeeb8",
+    "lastmod": "2026-12-18"
+  },
+  "/shop/first-three": {
+    "hash": "abd530562e756fb7",
+    "lastmod": "2026-12-18"
+  },
+  "/workbook": {
+    "hash": "d8c676141d07b1f9",
+    "lastmod": "2026-12-18"
+  },
+  "/journal": {
+    "hash": "dff8506035ca9f33",
+    "lastmod": "2026-12-18"
+  },
+  "/shop/church-license": {
+    "hash": "12ff03765097f06d",
+    "lastmod": "2026-12-18"
+  },
+  "/shop/six-set": {
+    "hash": "4e6c9d7c7b24fda7",
+    "lastmod": "2026-12-18"
+  },
+  "/shop/six-plus-workbook": {
+    "hash": "cf8341a1d7010c47",
+    "lastmod": "2026-12-18"
+  },
+  "/shop/leaders-kit": {
+    "hash": "8e2d0634d5f59f3d",
+    "lastmod": "2026-12-18"
+  }
+}

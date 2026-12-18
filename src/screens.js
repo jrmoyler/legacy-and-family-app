@@ -12,7 +12,7 @@ import {
   PRODUCTS, CATEGORIES, productById, BOOK_PRODUCTS, titlesForProduct,
   FORMATS, FORMAT_SHORT, DEFAULT_FORMAT,
   LESSONS, FEATURED_LESSON, LESSON_TOTAL, lessonById,
-  INVENTORY, INVENTORY_PRIVACY, STATUS_GROUPS,
+  INVENTORY, INVENTORY_PRIVACY, INVENTORY_ANSWER, INVENTORY_STORY, STATUS_GROUPS, LISTED_PRODUCTS,
   ABOUT_AUTHOR, PERSONAL_INVITATION, LEGAL_POSITIONING,
   TOOLS, NETWORK, NETWORK_NOTE, SOCIAL_LINKS, AUTHOR_PORTRAIT, HOME_COVER, WALL_STARTER_NOTES,
 } from './data.js';
@@ -32,6 +32,14 @@ import {
 } from './icons.js';
 
 export const screens = {};
+
+/**
+ * Set by tools/prerender.mjs while it writes the static pages. Anything that
+ * depends on the visitor or the day (the Daily Cup's date) renders a stable
+ * version then, so the committed HTML only changes when the content does; the
+ * app replaces it with the live version as soon as it starts.
+ */
+export const renderContext = { static: false };
 
 const money = (n) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
 
@@ -139,7 +147,7 @@ screens.welcome = () => `
         <a class="btn btn-gold" href="${hrefFor('home')}">Start reading</a>
         <a class="btn btn-ghost-dark" href="${hrefFor('series')}">See the series</a>
       </div>
-      <p class="welcome-foot">Free to read · No account or analytics</p>
+      <p class="welcome-foot">Free to read · No account needed</p>
     </div>
     <blockquote class="scripture">
       <p>“A good man leaveth an inheritance to his children’s children.”</p>
@@ -155,7 +163,7 @@ screens.welcome = () => `
  * given day, with a one-tap card to send to someone who needs it.
  */
 function dailyCupCard() {
-  const cup = dailyCup();
+  const cup = renderContext.static ? { ...dailyCup(new Date(2026, 0, 1)), dateLabel: 'Today' } : dailyCup();
   return `
       <section class="daily-cup span-all" aria-labelledby="daily-cup-title">
         <div class="daily-cup-head">
@@ -743,15 +751,17 @@ screens.lesson = () => {
    ========================================================================== */
 screens.legacy = () => {
   const done = inventoryProgress();
+  const worksheet = productById('inventory-worksheet');
+  const journal = productById('compassion-legacy-journal');
 
   return `
   <header class="dark-head no-print">
     <span class="glow" aria-hidden="true"></span>
     <div class="shell">
       ${backButton('home')}
-      <p class="eyebrow">Free worksheet</p>
-      <h1>The Legacy Inventory</h1>
-      <p class="lede">Everything your family will need you to have written down — assets, policies, documents, heirlooms, and the things no document holds.</p>
+      <p class="eyebrow">The Legacy Inventory · free worksheet</p>
+      <h1>What to write down so your family isn’t left guessing</h1>
+      <p class="lede">${esc(INVENTORY_ANSWER)}</p>
     </div>
   </header>
 
@@ -760,6 +770,23 @@ screens.legacy = () => {
       <h1>The Legacy Inventory</h1>
       <p>${esc(BRAND.name)} · ${esc(BRAND.author)}</p>
     </div>
+
+    <section class="inv-story no-print" aria-labelledby="inv-story-title">
+      <h2 id="inv-story-title" class="label">Why this worksheet exists</h2>
+      ${INVENTORY_STORY.map((p) => `<p>${esc(p)}</p>`).join('')}
+    </section>
+
+    ${worksheet?.assets ? `
+    <section class="inv-download no-print" aria-labelledby="inv-download-title">
+      <div>
+        <h2 id="inv-download-title">Free printable worksheet</h2>
+        <p>${esc(worksheet.note)}. Print it and fill it in by hand, or keep it on your own device. No email address, no account.</p>
+      </div>
+      <span class="inv-download-actions">
+        ${worksheet.assets.pdf ? `<a class="btn btn-gold btn-auto" href="${esc(worksheet.assets.pdf)}" download>${downloadIcon(18, '#2A2113')}Download the PDF</a>` : ''}
+        ${worksheet.assets.epub ? `<a class="btn btn-ghost btn-auto" href="${esc(worksheet.assets.epub)}" download>EPUB edition</a>` : ''}
+      </span>
+    </section>` : ''}
 
     <section class="privacy-band">
       <span class="icon" aria-hidden="true">${shieldIcon('#23636A')}</span>
@@ -770,7 +797,7 @@ screens.legacy = () => {
     </section>
 
     <div class="section-row">
-      <h2>Seven sections</h2>
+      <h2>The seven sections</h2>
       <span class="count">${done} of ${INVENTORY.length} gathered</span>
     </div>
     <p class="section-hint no-print">Tap the gold circle beside a section once you’ve gathered it on paper — that tick is the only thing saved.</p>
@@ -780,10 +807,10 @@ screens.legacy = () => {
       <div class="inv-card ${sectionDone(section.id) ? 'done' : ''}">
         <div class="inv-head">
           <span class="step-num" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>
-          <span class="body">
-            <span class="t">${esc(section.title)}</span>
+          <div class="body">
+            <h3 class="t">${esc(section.title)}</h3>
             <span class="s">${esc(section.sub)}</span>
-          </span>
+          </div>
           <button class="step-check no-print"
                   data-section="${esc(section.id)}"
                   data-focus-key="section-${esc(section.id)}"
@@ -805,6 +832,14 @@ screens.legacy = () => {
       <p class="fine">Printing gives you the full worksheet with room to write. Fill it in on paper, or on a document that stays on your own device.</p>
     </div>
 
+    ${journal && !journal.shelved ? `
+    <a class="inv-next no-print" href="${hrefForProduct(journal.id)}">
+      <span class="cap">Next step</span>
+      <span class="t">For the letters a worksheet can’t hold</span>
+      <span class="s">${esc(journal.title)} — twelve guided letters to the people you love and the people who will carry your plans forward. ${esc(journal.note)}, ${money(journal.price)}.</span>
+      <span class="go">See the journal ${chevron('#7A6114')}</span>
+    </a>` : ''}
+
     ${disclaimerNote('legal')}
     ${brandFooter()}
     <div class="screen-foot"></div>
@@ -815,7 +850,7 @@ screens.legacy = () => {
    Shop
    ========================================================================== */
 screens.shop = () => {
-  const visible = PRODUCTS.filter((p) => p.cats.includes(state.category));
+  const visible = LISTED_PRODUCTS.filter((p) => p.cats.includes(state.category));
   const hero = productById('first-three');
 
   return `
@@ -1469,7 +1504,7 @@ screens.about = () => `
       <div class="aside-card" style="margin-top:16px">
         <span class="cap">Get in touch</span>
         <h2>Contact</h2>
-        <p><a href="mailto:${esc(BRAND.email)}">${esc(BRAND.email)}</a><br>${esc(BRAND.site)}</p>
+        <p><a href="mailto:${esc(BRAND.email)}">${esc(BRAND.email)}</a><br><a href="${hrefFor('welcome')}">${esc(BRAND.web)}</a></p>
         <div class="social-row">
           ${SOCIAL_LINKS.map((link) => `
           <a class="social-link" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">
@@ -1515,7 +1550,8 @@ const DISCLAIMERS = [
     title: 'Your information stays yours',
     body: [
       'The Legacy Inventory deliberately has nothing to type into. It tells you what to gather and what to ask; you write the answers on paper or on a document that never leaves your own device.',
-      'This app has no account and no analytics. It remembers only which sections you have ticked and what is in your cart, kept in this browser’s local storage and readable by nobody but you. Clearing your browser data erases it.',
+      'This app has no account and sets no cookies. It remembers which sections you have ticked and what is in your cart in this browser’s local storage, readable by nobody but you. Clearing your browser data erases it.',
+      'When a visitor arrives from an AI assistant such as ChatGPT, Perplexity, Gemini, Copilot, or Claude, the site counts it: which assistant, which page, and the date. Nothing else is recorded — no name, no address, no device identifier — and a visit from anywhere else is not counted at all.',
       'We will never ask you to type an account number, a policy number, or the contents of a safe deposit box into a web form — not on this site, and not anywhere else.',
     ],
   },

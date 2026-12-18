@@ -24,6 +24,7 @@
  */
 
 import { esc } from './dom.js';
+import { pathForScreen } from './routes.js';
 import {
   MARGARET, MARGARET_SUGGESTIONS, MARGARET_TOPICS, MARGARET_LINK_LABELS,
   MARGARET_BIO, MARGARET_BIO_HIGHLIGHT,
@@ -226,7 +227,7 @@ export function mountMargaret(dock, onOpen) {
       for (const screen of targets) {
         const link = document.createElement('a');
         link.className = 'chip';
-        link.href = screen === 'welcome' ? '#/' : `#/${screen}`;
+        link.href = pathForScreen(screen);
         link.textContent = MARGARET_LINK_LABELS[screen];
         nav.append(link);
       }

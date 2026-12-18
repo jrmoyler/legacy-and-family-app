@@ -35,6 +35,12 @@ import {
  * and it stays on every book footer, disclaimer, and copyright line, because
  * that is what is printed inside the editions themselves.
  */
+/**
+ * The Hub's public address. Every canonical tag, sitemap entry, and piece of
+ * structured data is built from it, so it is written once.
+ */
+export const SITE_URL = 'https://thecompassionhub.org';
+
 export const COMPASSION_ESTATES_URL = 'https://compassion-estates.vercel.app/';
 export const FUTURE_CHAMPS_URL = 'https://future-champs-website.vercel.app/';
 
@@ -50,7 +56,10 @@ export const BRAND = {
   authorTagline: 'Author | Legacy Advocate | Community Leader | Compassion Educator',
   headshot: '/assets/network/pamella-grear.jpg',
   publisher: 'Pam Grear Publishing LLC · Columbus, Ohio',
+  /* The address printed inside the books. Until it forwards to the Hub it
+     shows a registrar placeholder, so the app itself points readers at `web`. */
   site: 'www.acupofcompassion.com',
+  web: 'thecompassionhub.org',
   email: 'pamella@acupofcompassion.com',
   social: '@acupofcompassion',
   closing: 'Keep on giving. Keep on being.',
@@ -120,8 +129,12 @@ export const PAMELLA_SOCIAL_LINKS = [
   },
 ];
 
-/** The canonical footer that appears on every book (Bible §1). */
-export const FOOTER_LINE = `${BRAND.site} | ${BRAND.email} | ${BRAND.social}`;
+/**
+ * The footer line from every book (Bible §1), with one change for the web: the
+ * books print www.acupofcompassion.com, which does not yet forward anywhere, so
+ * on screen the line carries the Hub's own address instead.
+ */
+export const FOOTER_LINE = `${BRAND.web} | ${BRAND.email} | ${BRAND.social}`;
 
 /** Verbatim from Bible §7 — do not rewrite. */
 export const ABOUT_AUTHOR = [
@@ -136,6 +149,8 @@ export const PERSONAL_INVITATION =
 
 /** Verbatim from Bible §7 — the fix for defect L1. */
 export const LEGAL_POSITIONING = 'We do not prepare legal documents. We help families arrive prepared.';
+
+export const INDIVIDUAL_EBOOK_PRICE = 7.99;
 
 /**
  * The first-visit welcome message, condensed from Pamella's welcome letter.
@@ -153,7 +168,9 @@ export const ONBOARDING = {
   quote: 'Compassion is love put into action.',
   featuresLabel: 'What you’ll find here',
   features: [
-    { title: 'Six free books', body: 'The full Compassion series, ready to read in the app.' },
+    /* The books are sold, not free. What is free is the reading drawn from
+       them — say exactly that, so nobody repeats "six free books". */
+    { title: 'Free reading', body: `Six short readings from the series, free in the app. The full books are $${INDIVIDUAL_EBOOK_PRICE} each.` },
     { title: 'The Legacy Inventory', body: 'A free, printable worksheet for what your family will need to know.' },
     { title: 'The shop', body: 'Full editions, the Companion Workbook, and The Compassion Legacy Journal.' },
   ],
@@ -239,8 +256,6 @@ export const WALL_STARTER_NOTES = [
   created_at: '',
 }));
 
-export const INDIVIDUAL_EBOOK_PRICE = 7.99;
-
 /* ==========================================================================
    File formats
    ========================================================================== */
@@ -310,9 +325,13 @@ const productCoverAssets = (slug) => ({
 /** The flagship series cover displayed on the Compassion Hub home page. */
 export const HOME_COVER = productCoverAssets('A-Cup-of-Compassion-Home');
 
+/**
+ * `slug` is the book's public address, /books/<slug>. It is part of every link
+ * anyone has shared, so once published it does not change.
+ */
 export const BOOKS = [
   {
-    id: 'benefit', seriesLabel: 'Book 1', title: 'The Benefit of Having Compassion', designId: 'DAHPs1e2Od0',
+    id: 'benefit', slug: 'the-benefit-of-having-compassion', seriesLabel: 'Book 1', title: 'The Benefit of Having Compassion', designId: 'DAHPs1e2Od0',
     pages: 25, words: '≈4,200 words', status: 'ready', price: INDIVIDUAL_EBOOK_PRICE,
     assets: bookAssets('A-Cup-of-Compassion-01-The-Benefit-of-Having-Compassion'),
     blurb: 'The doorway into the series: compassion as a practice you can learn, model, and make visible.',
@@ -321,7 +340,7 @@ export const BOOKS = [
     scriptures: ['Matthew 20:34', 'Matthew 15:32', 'Matthew 9:36', 'Matthew 14:14', 'Luke 7:13', 'Mark 1:41'], wellnessNote: true,
   },
   {
-    id: 'nurtured', seriesLabel: 'Book 2', title: 'Are You Born in Compassion or Nurtured in It?', designId: 'DAHPtMCqeWs',
+    id: 'nurtured', slug: 'born-or-nurtured-in-compassion', seriesLabel: 'Book 2', title: 'Are You Born in Compassion or Nurtured in It?', designId: 'DAHPtMCqeWs',
     pages: 22, words: '≈1,600 words', status: 'ready', price: INDIVIDUAL_EBOOK_PRICE,
     assets: bookAssets('A-Cup-of-Compassion-02-Born-or-Nurtured-in-Compassion'),
     blurb: 'The question the whole series turns on, put to real people and answered in their own words.',
@@ -330,7 +349,7 @@ export const BOOKS = [
     scriptures: ['Genesis 1:27', 'Romans 3:23', 'Galatians 5:22-23'],
   },
   {
-    id: 'legacy', seriesLabel: 'Book 3', title: 'Compassion and Legacy', designId: 'DAHPxYb83RQ',
+    id: 'legacy', slug: 'compassion-and-legacy', seriesLabel: 'Book 3', title: 'Compassion and Legacy', designId: 'DAHPxYb83RQ',
     pages: 26, words: '≈1,800 words', status: 'ready', price: INDIVIDUAL_EBOOK_PRICE,
     assets: bookAssets('A-Cup-of-Compassion-03-Compassion-and-Legacy'), flagship: true,
     blurb: 'Compassion that outlives you has to be written down. A practical invitation to prepare with purpose.',
@@ -339,7 +358,7 @@ export const BOOKS = [
     scriptures: ['Proverbs 13:22'], legalNote: true,
   },
   {
-    id: 'confusion', seriesLabel: 'Book 4', title: 'Compassion or Confusion?', designId: 'DAHPpCDXy-s',
+    id: 'confusion', slug: 'compassion-or-confusion', seriesLabel: 'Book 4', title: 'Compassion or Confusion?', designId: 'DAHPpCDXy-s',
     pages: 15, words: '≈3,100 words', status: 'ready', price: INDIVIDUAL_EBOOK_PRICE,
     assets: bookAssets('A-Cup-of-Compassion-04-Compassion-or-Confusion'),
     blurb: 'A reflective guide to recognizing the difference between compassionate love, self-abandonment, and patterns that diminish your voice.',
@@ -347,7 +366,7 @@ export const BOOKS = [
     spine: ['When love starts to feel unclear', 'Compassion is not self-abandonment', 'The pattern tells the truth', 'Boundaries can be gentle and firm', 'Choose the love that lifts'], scriptures: [],
   },
   {
-    id: 'commitment', seriesLabel: 'Book 5', title: 'Compassion and Commitment', designId: 'DAHPpbNcwyE',
+    id: 'commitment', slug: 'compassion-and-commitment', seriesLabel: 'Book 5', title: 'Compassion and Commitment', designId: 'DAHPpbNcwyE',
     pages: 16, words: '≈3,200 words', status: 'ready', price: INDIVIDUAL_EBOOK_PRICE,
     assets: bookAssets('A-Cup-of-Compassion-05-Compassion-and-Commitment'),
     blurb: 'A faith-centered relationship guide to practicing compassion, commitment, honest communication, and daily repair.',
@@ -356,7 +375,7 @@ export const BOOKS = [
     scriptures: ['1 Corinthians 13:4-8', 'Ecclesiastes 4:9-12', 'Colossians 3:12-14', 'Ephesians 4:32', 'Mark 10:9'],
   },
   {
-    id: 'companionship', seriesLabel: 'Book 6', title: 'Compassion and Companionship', designId: 'DAHQDC0Itq0',
+    id: 'companionship', slug: 'compassion-and-companionship', seriesLabel: 'Book 6', title: 'Compassion and Companionship', designId: 'DAHQDC0Itq0',
     pages: 16, words: '≈3,000 words', status: 'ready', price: INDIVIDUAL_EBOOK_PRICE,
     assets: bookAssets('A-Cup-of-Compassion-06-Compassion-and-Companionship'),
     blurb: 'Companionship is compassion that stays: friendship that has carried weight across decades, distance, and ordinary days.',
@@ -374,7 +393,16 @@ export const bookById = (id) => BOOKS.find((b) => b.id === id);
 
 export const CATEGORIES = ['Free', 'Books', 'Collections', 'Companions'];
 
-/** `buyable: false` is reserved for future products that are not yet built. */
+/**
+ * `buyable: false` is reserved for future products that are not yet built.
+ *
+ * `shelved: true` goes further: the product is not shown, linked, routed, or
+ * listed in the sitemap at all. A shop full of "Planned" cards reads as a
+ * catalogue of things that do not exist, and an assistant summarising the
+ * shop repeats them as if they did. The Church & Small-Group Leader's Kit is
+ * the one planned item left on the shelf, because it is the next one being
+ * built. Remove `shelved` once a product can actually be delivered.
+ */
 export const PRODUCTS = [
   {
     id: 'inventory-worksheet',
@@ -539,6 +567,7 @@ export const PRODUCTS = [
   },
   {
     id: 'conversation-kit',
+    shelved: true,
     kind: 'Toolkit',
     title: 'The Family Legacy Conversation Kit',
     price: 27,
@@ -552,6 +581,7 @@ export const PRODUCTS = [
   },
   {
     id: 'devotional',
+    shelved: true,
     kind: 'Devotional',
     title: 'The 30-Day Compassion Devotional',
     price: 17,
@@ -565,6 +595,7 @@ export const PRODUCTS = [
   },
   {
     id: 'caregiving',
+    shelved: true,
     kind: 'Guide',
     title: 'Compassion in Caregiving: Burnout & Boundaries',
     price: 17,
@@ -591,6 +622,7 @@ export const PRODUCTS = [
   },
   {
     id: 'youth',
+    shelved: true,
     kind: 'Edition',
     title: 'Youth & School Edition',
     price: 47,
@@ -604,6 +636,7 @@ export const PRODUCTS = [
   },
   {
     id: 'training-deck',
+    shelved: true,
     kind: 'Training',
     title: 'Caregiver Team Training Deck',
     price: 149,
@@ -618,6 +651,10 @@ export const PRODUCTS = [
 ];
 
 export const productById = (id) => PRODUCTS.find((p) => p.id === id);
+
+/** Everything a visitor can see in the shop: the shelf minus `shelved`. */
+export const LISTED_PRODUCTS = PRODUCTS.filter((p) => !p.shelved);
+export const listedProductById = (id) => LISTED_PRODUCTS.find((p) => p.id === id);
 
 /**
  * Every product ID a purchase of `id` entitles the reader to.
@@ -841,6 +878,23 @@ export const LESSON_TOTAL = LESSONS.length;
 export const INVENTORY_PRIVACY =
   'This worksheet has no fields to type into, by design. It tells you what to gather and what to ask — you write the answers on paper, or on a document that never leaves your own device. The Compassion Hub stores none of it, and nothing on this screen is sent anywhere. The only thing saved is a tick against the sections you have finished, kept in this browser.';
 
+/**
+ * The first line of /legacy-inventory answers the question the page is named
+ * for, straight away, so a reader — or an assistant quoting the page — has the
+ * whole answer before the first heading.
+ */
+export const INVENTORY_ANSWER =
+  'Write down what you own, your accounts, your insurance, where your documents are, your heirlooms, your wishes, and the people in charge — then tell one person where the list is kept. This free worksheet walks you through all seven, one section at a time.';
+
+/**
+ * Why the worksheet exists, from Pamella's own family. Kept to the facts she
+ * has shared; it is the paragraph no insurer's checklist can write.
+ */
+export const INVENTORY_STORY = [
+  'When Pamella Grear’s mother passed, she left seven children — and no will, no trust, and no instructions.',
+  'The Legacy Inventory is the list that family needed: what there is, where it is kept, what was wanted, and who should be called. It is pulled from Compassion and Legacy, Book 3 in the series, and it is free.',
+];
+
 export const INVENTORY = [
   {
     id: 'property',
@@ -1026,7 +1080,7 @@ export const AUTHOR_PORTRAIT = networkById('pamella-grear')?.headshot ?? null;
 
 /** Nobody on this page prepares legal documents either (Bible §7). */
 export const NETWORK_NOTE =
-  'These are independent professionals, listed so you can reach them directly. A Cup of Compassion does not employ them, take a commission on their work, or prepare legal documents itself — and listing someone here is an introduction, not an endorsement of any product they sell.';
+  'These are independent professionals, listed so you can reach them directly. A Cup of Compassion does not employ them or prepare legal documents itself, and listing someone here is an introduction, not an endorsement of any product they sell. One disclosure: Pamella is an independent LegalShield associate, so she may be paid if you join LegalShield through the link on her card.';
 
 /* ==========================================================================
    Library status
@@ -1227,7 +1281,7 @@ export const MARGARET_TOPICS = [
     id: 'overview',
     keywords: ['what is this', 'about the app', 'compassion hub', 'help', 'hello', 'hi', 'start', 'what can you do', 'who are you'],
     answer:
-      'The Compassion Hub is the home for Pamella Grear’s A Cup of Compassion series. You can read six free lessons, browse and buy the books, work through the Legacy Inventory, keep everything in My Library, and leave a public message of compassion. Everything is reachable from the navigation — the sidebar on a computer, the bar along the bottom on a phone.',
+      'The Compassion Hub is the home for Pamella Grear’s A Cup of Compassion series. You can read six free lessons (the full books are $7.99 each), browse and buy the books, work through the Legacy Inventory, keep everything in My Library, and leave a public message of compassion. Everything is reachable from the navigation — the sidebar on a computer, the bar along the bottom on a phone.',
     links: ['home', 'series', 'read'],
   },
   {
@@ -1274,7 +1328,7 @@ export const MARGARET_TOPICS = [
     id: 'network',
     keywords: ['network', 'professional', 'professionals', 'planner', 'advisor', 'referral', 'who does pamella work with', 'partners'],
     answer:
-      'The Network page, under Tools, lists the independent professionals Pamella works alongside and how to reach each of them directly. They are introductions, not endorsements — A Cup of Compassion does not employ them or take a commission on their work.',
+      'The Network page, under Tools, lists the independent professionals Pamella works alongside and how to reach each of them directly. They are introductions, not endorsements, and A Cup of Compassion does not employ them. Pamella is an independent LegalShield associate and may be paid if you join through her link.',
     links: ['network', 'tools'],
     weight: 2,
   },
@@ -1303,7 +1357,7 @@ export const MARGARET_TOPICS = [
     id: 'privacy',
     keywords: ['privacy', 'account', 'sign in', 'login', 'data', 'stored', 'track', 'cookie', 'analytics'],
     answer:
-      'There is no account and no sign-in. Your reading progress, your inventory progress, your library, and your cart are kept in this browser only. Two things do leave your device, and both because you asked for them: a message you submit to the public wall, and whatever you type to me — your question and our recent conversation are sent to be answered. Please keep account numbers and personal details out of both.',
+      'There is no account and no sign-in. Your reading progress, your inventory progress, your library, and your cart are kept in this browser only. Two things do leave your device, and both because you asked for them: a message you submit to the public wall, and whatever you type to me — your question and our recent conversation are sent to be answered. Please keep account numbers and personal details out of both. The site sets no cookies; the one thing it counts is a visit that arrived from an AI assistant such as ChatGPT — which assistant, which page, and the date, nothing about you.',
     links: ['legacy', 'disclaimer'],
   },
   {
